@@ -139,6 +139,43 @@ def main():
             detail_requests = []
             page.on('request', lambda request: detail_requests.append(request.url) if '/textures/earth-launch-atlantic.webp' in request.url else None)
             try:
+                # The inner-system camera reads an established campaign, including its
+                # existing mirror deployments. Camera operation cannot write a save.
+                observatory = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
+                sky = observatory.new_page()
+                sky.on('pageerror', lambda error: report['errors'].append(str(error)))
+                import_world(sky, 'mirrors')
+                sky_before = records(sky)
+                fleet = sky_before[0]['state']
+                sky.get_by_role('button', name='3D system', exact=True).click()
+                target = sky.get_by_label('3D camera target', exact=True)
+                camera_canvas = sky.locator('.system-frame canvas')
+                target.select_option('ceres')
+                expect(camera_canvas).to_have_accessible_name(re.compile('^Ceres in 3D'))
+                expect(sky.locator('.system-instruments')).to_contain_text('Tether capacity')
+                target.select_option('swarm')
+                expect(sky.locator('.system-instruments')).to_contain_text(f"{fleet['solar']['deployedT']:,} t")
+                batch = fleet['solar']['deployments'][0]
+                target.select_option('mirror-' + str(batch['id']))
+                expect(sky.locator('.system-instruments')).to_contain_text('Mirrors')
+                sky.get_by_role('button', name='Expand', exact=True).click()
+                sky_dialog = sky.get_by_role('dialog', name='Expanded 3D system')
+                expect(sky_dialog).to_be_visible()
+                sky_dialog.locator('canvas').press('ArrowRight')
+                sky_dialog.get_by_role('button', name='Zoom in', exact=True).click()
+                sky.keyboard.press('Escape')
+                expect(sky_dialog).not_to_be_visible()
+                sky.set_viewport_size({'width': 320, 'height': 800})
+                expect(target).to_have_value('mirror-' + str(batch['id']))
+                assert not sky.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
+                target.select_option('system')
+                sky.locator('.system-view').screenshot(path=str(out / 'network-3d-mobile.png'))
+                sky.get_by_role('button', name='Route map', exact=True).click()
+                expect(sky.locator('.map-flight.tracked')).to_have_attribute('data-traffic-id', 'mirror-' + str(batch['id']))
+                assert records(sky) == sky_before
+                observatory.close()
+                done('3D network uses the saved outposts, solar swarm and tracked mirror flight at desktop and phone sizes without changing campaign records')
+
                 import_world(page)
                 initial = records(page)
                 initial_backup = backup(page, 'before-closeup.json')

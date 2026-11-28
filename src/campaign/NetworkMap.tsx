@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import PlanetDisc from '../visuals/PlanetDisc.js';
 import type { Campaign, SiteId } from './model.js';
 import { ROUTES, SITE, SITES, swarmPower } from './model.js';
 import { trafficItems, type TrafficId, type TrafficItem } from './traffic.js';
+
+const SystemView=lazy(()=>import('./system-view/SystemView.js'));
 
 const POINTS = { earth:[460,290], moon:[595,130], phobos:[840,320], mercury:[180,420], ceres:[840,110] } as const;
 const SWARM = [52,285] as const;
@@ -41,6 +43,20 @@ function OrbitalTether({site,cx,cy,radius,seconds,phase,commissioned=true,loadIm
 }
 export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWatch,playing,route}:{world:Campaign|null;selected:SiteId;onSelect:(id:SiteId)=>void;tracked:TrafficId|null;onTrack?:(id:TrafficId|null)=>void;onWatch?:(origin:'earth'|'moon')=>void;playing:boolean;route?:{from:SiteId;to:SiteId}}) {
   const visual=useRef<HTMLDivElement>(null),[previewVisible,setPreviewVisible]=useState(false);
+  const [threeD,setThreeD]=useState(false),[viewReady,setViewReady]=useState(false);
+  useEffect(()=>{
+    const requested=new URLSearchParams(location.search).get('view');
+    let stored:string|null=null;
+    try{stored=sessionStorage.getItem('expeditions-map-view');}catch{}
+    setThreeD(requested==='3d'||(requested!=='map'&&stored==='3d'));setViewReady(true);
+  },[]);
+  const changeView=(next:boolean)=>{
+    setThreeD(next);
+    try{sessionStorage.setItem('expeditions-map-view',next?'3d':'map');
+      const url=new URL(location.href);
+      if(url.searchParams.has('view')){url.searchParams.set('view',next?'3d':'map');history.replaceState(history.state,'',url);}
+    }catch{}
+  };
   const loadImages=!!world||previewVisible;
   useEffect(()=>{
     // SVG images do not support native lazy loading. Keep the welcome map's
@@ -52,7 +68,7 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
     });
     observer.observe(visual.current);
     return()=>observer.disconnect();
-  },[loadImages]);
+  },[loadImages,threeD]);
   const swarmMass=world?.solar.deployedT||0,swarmCount=Math.min(80,Math.ceil(swarmMass/10));
   const shells=[0,1,...(swarmMass>=2000?[2]:[]),...(swarmMass>=10000?[3]:[]),...(swarmMass>=50000?[4]:[])];
   const visibleSites=SITES.filter(id=>id!=='ceres'||world?.solar.powerLink);
@@ -60,10 +76,14 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
   const destination=followed&&(followed.to==='swarm'?SWARM:POINTS[followed.to]);
   const complete=tracked!==null&&!followed;
   const detail=followed?`${followed.label} · ${followed.mass} t ${followed.cargo.toLowerCase()}${followed.customer?' · customer freight':''} · Day ${number(followed.arrival)}`:complete?(tracked.startsWith('mirror-')?'Mirrors are now part of the solar swarm.':'Cargo has reached its destination.'):route?'Planned corridor · prepare a shipment below':'Select an outpost to explore';
-  return <div className={'network-map'+(playing?' running':'')+(followed?' following':'')}>
+  return <div id={!world?'network':undefined} className={'network-map'+(playing?' running':'')+(followed?' following':'')}>
     <div className="map-heading"><div><p className="campaign-eyebrow">TRANSPORT NETWORK</p><h2>{world?.belt.unlocked?'Inner system & belt':'The inner system'}</h2></div><div className="map-readouts">{world?.solar.unlocked&&power&&<a className="map-power-readout" href="#swarm-power" aria-label={world.solar.powerLink?`${number(power.returnedGW)} GW returned to Mercury, ${number(power.multiplier)} times production capacity. View power loop.`:'Connect swarm power to Mercury'}><span>POWER TO MERCURY</span><strong data-testid="map-power">{number(power.returnedGW)} <small>GW</small></strong><span>{world.solar.powerLink?number(power.multiplier)+'× capacity':'Connect power'} <b>↗</b></span></a>}<span className="map-live"><i/>{playing?'LIVE':'STANDBY'}</span></div></div>
+    <div className="map-view-switch" role="group" aria-label="Network display">
+      <button disabled={!viewReady} aria-pressed={!threeD} onClick={()=>changeView(false)}>Route map</button>
+      <button disabled={!viewReady} aria-pressed={threeD} onClick={()=>changeView(true)}>3D system</button>
+    </div>
     {world&&onWatch&&<div className="map-actions"><a className="map-capture-link" href="/lab/campaign/capture/">Fly Capture station ↗</a><button type="button" onClick={()=>onWatch('earth')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Earth launch</button><button type="button" onClick={()=>onWatch('moon')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Moon launch</button></div>}
-    <div ref={visual} className="map-visual">
+    {threeD?<Suspense fallback={<p className="system-loading" role="status">Opening 3D system…</p>}><SystemView key={world?.id??'preview'} world={world} selected={selected} onSelect={onSelect} traffic={traffic} tracked={tracked} onTrack={onTrack} route={route} onChart={()=>changeView(false)}/></Suspense>:<div ref={visual} className="map-visual">
     <svg key={world?.id??'preview'} viewBox="0 0 1000 550" role="group" aria-label="Transport network connecting Earth, the Moon and Phobos, with Mercury available through the solar swarm expedition and Ceres through Phobos. Orbital motion is illustrative and follows Play and Pause.">
       <defs>
         <radialGradient id="map-sun" cx="40%" cy="35%"><stop stopColor="#fff6d8"/><stop offset=".6" stopColor="#efc38e"/><stop offset="1" stopColor="#c77b47"/></radialGradient>
@@ -107,7 +127,7 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
         {tracked===f.id&&<circle r="14" className="map-flight-halo"/>}<path transform={`rotate(${angle})`} d={f.kind==='mirrors'?(f.id===tracked?'M0-5L7 0 0 5-7 0Z':'M0-2L2.8 0 0 2-2.8 0Z'):f.kind==='water'?'M8 0Q0-8-5-4Q-11 0-5 4Q0 8 8 0Z':f.kind==='equipment'?'M7 0L-1-5-6-3-6 3-1 5Z':'M8 0L-6-5-3 0-6 5Z'}/><title>{f.label+': '+f.mass+' t '+f.cargo.toLowerCase()+' to '+f.toName}</title>
       </g>;})}
     </svg>
-    </div>
+    </div>}
     <div className={'map-inspector'+(tracked?' tracking':'')} id="flight-inspector" role="region" aria-label={tracked?'Tracked flight':'Planned route'} tabIndex={-1}>
       <div className="map-inspector-detail"><b>{followed?<>{followed.fromName} <span>→</span> {followed.toName}</>:complete?(tracked.startsWith('mirror-')?'Deployment complete':'Delivery complete'):route?<>{SITE[route.from].name} <span>→</span> {SITE[route.to].name}</>:'Your transport network'}</b><p title={detail}>{detail}</p></div>
       {followed&&world&&<div className="map-eta"><strong>{number(followed.arrival-world.day)}<small> d</small></strong><span>TO ARRIVAL</span></div>}
