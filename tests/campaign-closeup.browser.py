@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import threading
-from campaign_camera_switching import CAMERA_PROBE, choose_camera_option, verify_camera_switching
+from campaign_camera_switching import CAMERA_PROBE, choose_camera_option, verify_camera_switching, wait_for_earth_still
 from playwright.sync_api import sync_playwright, expect
 from campaign_orbital_traffic import (
     backdrop_motion, camera_frame, check_phobos_landscape, exterior_terrain, verify_live_traffic, verify_pickup_and_tracking,
@@ -398,12 +398,7 @@ def main():
             camera.wait_for_timeout(2600)
             pause.click()
             expect(dialog.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
-            # Pause fixes the camera pose immediately. A terrain result already
-            # in flight, or the final high-detail still, may present afterward.
-            camera.wait_for_function("""() => {
-                const state=window.cameraStill;
-                return state.presented===state.requested && performance.now()-state.lastPaint>200;
-            }""",timeout=10000)
+            wait_for_earth_still(camera)
             still = canvas.screenshot()
             frozen_paints = camera.evaluate('window.cameraProbe.orbital')
             swing = backdrop_motion(camera, first, still)

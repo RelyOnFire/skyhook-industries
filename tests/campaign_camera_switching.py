@@ -11,7 +11,7 @@ def choose_camera_option(trigger, value):
 # React, Playwright, or another widget. A worker message is a work submission.
 CAMERA_PROBE = r"""(() => {
     const stats = window.cameraProbe = {orbital:0, overview:0, jobs:0, workers:0, glCreated:0, glLive:0, windows:0, modals:0, fullscreen:0};
-    const still = window.cameraStill = {requested:0, presented:0, lastPaint:performance.now()};
+    const still = window.cameraStill = {requested:0, presented:0, revision:0, earthWorker:false, lastPaint:performance.now()};
     const requests = new WeakMap(), bitmaps = new WeakMap();
     function paint() { stats.orbital++; still.lastPaint=performance.now(); }
     function watch(obj, name, onCall) {
@@ -25,7 +25,8 @@ CAMERA_PROBE = r"""(() => {
     });
     watch(CanvasRenderingContext2D.prototype,'drawImage',(ctx,[source,x,y])=>{
         if(bitmaps.has(source) && ctx.canvas.parentElement?.classList.contains('orbital-host')) {
-            still.presented=bitmaps.get(source);
+            const frame=bitmaps.get(source);
+            still.presented=frame.sequence; still.revision=frame.revision;
         }
         if(!x && !y && source instanceof HTMLCanvasElement &&
                 ctx.canvas.closest('.system-frame')) stats.overview++;
@@ -58,12 +59,23 @@ CAMERA_PROBE = r"""(() => {
     watch(Worker.prototype,'postMessage', (worker,[data])=>{
         if (!cameraWorkers.has(worker)) return;
         stats.jobs++;
-        if (data?.lens) requests.set(worker,++still.requested);
+        if (data?.site) still.earthWorker=data.site==='earth';
+        if (data?.lens) requests.set(worker,{sequence:++still.requested,revision:data.id});
     });
     watch(window,'open',()=>stats.windows++);
     watch(HTMLDialogElement.prototype,'showModal',()=>stats.modals++);
     watch(Element.prototype,'requestFullscreen',()=>stats.fullscreen++);
 })();"""
+
+
+def wait_for_earth_still(page):
+    # The base Earth surface is visible before the observation and regional
+    # maps finish decoding. Each adds one revision to the terrain worker.
+    # Require the final bitmap on screen before measuring a paused camera.
+    page.wait_for_function("""() => {
+        const s=window.cameraStill;
+        return (!s.earthWorker || s.revision>=3) && s.requested===s.presented && performance.now()-s.lastPaint>200;
+    }""",timeout=20000)
 
 
 def activity(page, milliseconds=700):
@@ -101,6 +113,7 @@ def verify_camera_switching(browser, import_world, records, report):
         target.scroll_into_view_if_needed()
         scene_ready()
         host.scroll_into_view_if_needed()
+        wait_for_earth_still(page)
         dormant('paused')
         button('Play camera').click()
         host.scroll_into_view_if_needed()
