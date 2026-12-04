@@ -44,3 +44,19 @@
 @media(max-width:420px){.orbital-traffic{flex-wrap:wrap}.orbital-director{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.orbital-expanded .orbital-console{padding-bottom:max(8px,env(safe-area-inset-bottom))}}
 @media(max-height:460px) and (orientation:landscape){.orbital-expanded .orbital-deck{padding-top:8px}.orbital-expanded .orbital-traffic,.orbital-expanded .orbital-console{padding:4px 10px}.orbital-expanded .orbital-manifest{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px}.orbital-expanded .orbital-target{display:flex;align-items:center;gap:6px}}
 .orbital-attitude{position:absolute;z-index:1;right:clamp(12px,2vw,32px);top:clamp(15px,2.2vw,34px);padding:3px 6px;border-radius:3px;background:#0610189c;color:#e3edf2;font:500 12px/1.35 var(--lab-mono,monospace);font-variant-numeric:tabular-nums;pointer-events:none}
+.orbital-panel:not(.orbital-expanded) .orbital-host{max-height:58svh}
+.orbital-slate small{font:500 12px/1.35 var(--lab-mono,monospace);color:#eaf1f3}
+.orbital-attitude{white-space:pre;text-align:right}
+.orbital-arm-scale{position:absolute;bottom:15px;left:clamp(12px,2vw,32px);width:170px;padding:8px 10px 6px;border:1px solid #889eaa55;border-radius:4px;background:#071119d9;color:#e3edf2;pointer-events:none;font:10px/1.35 var(--lab-mono,monospace)}
+.arm-stations,.arm-names{display:flex;align-items:center;justify-content:space-between}
+.arm-stations{position:relative;margin:0 12px;height:7px}.arm-stations::before{content:"";position:absolute;inset:3px 1px auto;height:1px;background:#9baeb8}
+.arm-stations i,.arm-stations b{position:relative;background:#b9c9d1;border:1px solid #dfeaf1;width:5px;height:5px;border-radius:50%}
+.arm-stations i:first-child{background:#ffbb83;border-color:#ffc99d}.arm-stations b{border-radius:0}
+.arm-names{margin-top:3px}.arm-names span:first-child{color:#ffcb9e}
+.orbital-arm-scale small{display:block;color:#a6bbc5;font-size:10px;text-align:center;margin-top:3px}
+.orbital-expanded .orbital-arm-scale{bottom:auto;top:104px}
+@media(max-width:600px){.orbital-arm-scale{width:128px;padding:4px 7px;bottom:8px;font-size:9px}.orbital-slate{max-width:62%}.orbital-slate strong{font-size:clamp(16px,5vw,23px)}.orbital-slate small,.orbital-attitude{font-size:10px}.orbital-expanded .orbital-arm-scale{top:95px}}
+.earth-track{position:absolute;z-index:1;right:clamp(12px,2vw,32px);top:calc(clamp(15px,2.2vw,34px) + 40px);width:128px;border:1px solid #9db0bb61;background:#08121dd9;border-radius:3px;overflow:hidden;pointer-events:none}
+.earth-track svg{width:100%;display:block}.earth-track image{opacity:.68}
+.earth-equator{fill:none;stroke:#e5ebe86b;stroke-width:.7;stroke-dasharray:3 2}
+.earth-trace{fill:none;stroke:#ffd09c;stroke-width:1.55}.earth-track circle{fill:#fff;stroke:#233544;stroke-width:1.2}

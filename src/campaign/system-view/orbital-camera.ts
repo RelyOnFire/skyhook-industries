@@ -1,7 +1,10 @@
 import * as T from 'three';
 import type {SiteId} from '../model.js';
-import type {Design} from '../../simulation/engine.js';
-import {boresightElevation,createRotorBank,opticalFrames} from './rotor-bank.js';
+import {earthTipFrame, launchCameraDesign, type EarthFrame, type CameraDesign} from '../earth-orbit.js';
+import {createEarthTrack} from './earth-track.js';
+import {createEarthOptics} from './earth-optics.js';
+import {earthExample} from './earth-example.js';
+import {boresightElevation,createRotorBank,DEFAULT_ROTOR_TIME_SCALE,opticalFrames} from './rotor-bank.js';
 import {configureTransferCamera,createOrbitalTransfer} from './orbital-transfer.js';
 import type {TransferView} from './orbital-transfer-pose.js';
 import {phobosView} from './phobos-optics.js';
@@ -11,10 +14,10 @@ import {createOrbitalFallback} from './orbital-fallback.js';
 
 export type OrbitalShot={
   site:SiteId;commissioned:boolean;day:number;playing:boolean;rate:number;
-  yaw:number;pitch:number;zoom:number;rotorTimeScale?:number;rotorDesign?:Pick<Design,'tipSpeedKms'|'spanKm'>;transfer?:TransferView|null;
+  yaw:number;pitch:number;zoom:number;rotorTimeScale?:number;rotorDesign?:CameraDesign;example?:'handling'|'exterior';transfer?:TransferView|null;
 };
 type Feed={
-  render(shot:OrbitalShot,elapsed:number,rotorBank:number):void;
+  render(shot:OrbitalShot,elapsed:number,rotorBank:number,earth?:EarthFrame,basis?:T.Matrix4):void;
   dispose():void;
 };
 
@@ -82,7 +85,7 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
   let disposed=false;
   function onLoss(e:Event){e.preventDefault();if(!disposed)lost();}
   canvas.addEventListener('webglcontextlost',onLoss);
-  return {render(shot,seconds,rotorBank){
+  return {render(shot,seconds,rotorBank,earth,basis){
     const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
     const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(4_000_000/(w*h)));
     const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
@@ -111,7 +114,7 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
     view.updateMatrixWorld();
     renderer.clear();
     const phobosMode=shot.site==='phobos'?phobosView(shot):undefined;
-    surface.draw(shot.site,view,seconds,rotorBank,phobosMode);
+    surface.draw(shot.site,view,seconds,rotorBank,phobosMode,earth,basis);
     renderer.clearDepth();
     const showBus=!shot.transfer&&phobosMode!=='anchor';
     if(stage.visible!==showBus){
@@ -146,24 +149,28 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
 
 // Orbital camera seconds are real viewing seconds. Advancing a 30-day logistics
 // tick must never spin a planetary horizon through a month's worth of rotations.
-export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,clock={seconds:0}){
+export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,onExamplePhase?:(label:string)=>void){
   let active=true,visible=true,pending=0,previous:number|null=null,feed:Feed;
-  let site:SiteId|undefined;
+  let site:SiteId|undefined, example:OrbitalShot['example'];
+  let seconds=0,orbitSeconds=0,examplePhase='';
+  const optics=createEarthOptics();
   const bank=createRotorBank();
   const attitude=document.createElement('span');
   attitude.className='orbital-attitude';attitude.hidden=true;
-  attitude.title='Camera pitch relative to the local horizontal';
+  attitude.title='Camera telemetry';
   host.appendChild(attitude);
   let lastReadout=-Infinity,lastAttitude='';
-  function updateAttitude(shot:OrbitalShot,angle:number,now:number,changedMount:boolean){
-    const show=shot.commissioned&&shot.site!=='phobos'&&!shot.transfer;
+  let track:ReturnType<typeof createEarthTrack>|undefined;
+  function updateAttitude(shot:OrbitalShot,angle:number,now:number,changedMount:boolean,earth?:EarthFrame,basis?:T.Matrix4){
+    const show=shot.commissioned&&shot.site!=='phobos'&&(!shot.transfer||!!earth);
     if(!show||shot.site==='phobos'){attitude.hidden=true;return;}
     if(!attitude.hidden&&!changedMount&&shot.playing&&now-lastReadout<160)return;
-    const elevation=boresightElevation(shot.site,angle,shot.yaw,shot.pitch)*180/Math.PI;
-    const body=opticalFrames[shot.site],limb=-Math.acos(body.radius/body.distance)*180/Math.PI;
+    const elevation=(basis?Math.asin(Math.max(-1,Math.min(1,-basis.elements[9]))):boresightElevation(shot.site,angle,shot.yaw,shot.pitch))*180/Math.PI;
+    const body=opticalFrames[shot.site],limb=-Math.acos(earth?1/earth.height:body.radius/body.distance)*180/Math.PI;
     const direction=Math.abs(elevation-limb)<3?'Limb':elevation>limb?'Spaceward':'Groundward';
     const degrees=Math.round(elevation);
-    const label=direction+' · '+(degrees<0?'−':'+')+Math.abs(degrees)+'°';
+    const coordinates=earth?Math.abs(earth.latitude).toFixed(1)+'°'+(earth.latitude<0?'S':'N')+'  '+Math.abs(earth.longitude).toFixed(1)+'°'+(earth.longitude<0?'W':'E'):'';
+    const label=earth?coordinates+'\n'+Math.round(earth.altitude).toLocaleString('en-US')+' km altitude':direction+' · '+(degrees<0?'−':'+')+Math.abs(degrees)+'°';
     if(lastAttitude!==label){attitude.textContent=label;lastAttitude=label;}
     attitude.hidden=false;lastReadout=now;
   }
@@ -171,20 +178,32 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,clock=
   function frame(now:number){
     pending=0;
     if(!active||document.hidden||!visible){previous=null;return;}
-    const current=read(),moving=current.playing;
-    const changedMount=site!==current.site;
+    const requested=read(),moving=requested.playing;
+    const changedMount=site!==requested.site||example!==requested.example;
     if(changedMount){
-      if(site!==undefined)clock.seconds=0;
-      site=current.site;previous=null;
+      seconds=0;orbitSeconds=0;previous=null;site=requested.site;example=requested.example;
+      examplePhase='';
     }
-    if(moving&&previous!==null)clock.seconds+=Math.max(0,(now-previous)/1000);
+    const delta=moving&&previous!==null?Math.max(0,(now-previous)/1000):0;
+    seconds+=delta;orbitSeconds+=delta*(requested.rotorTimeScale??DEFAULT_ROTOR_TIME_SCALE);
     previous=moving?now:null;
-    const rotorBank=bank(current,clock.seconds);
-    updateAttitude(current,rotorBank,now,changedMount);
-    try{feed.render(current,clock.seconds,rotorBank);}
+    const sample=requested.example==='handling'?earthExample(seconds):null;
+    const current=sample?{...requested,transfer:sample.transfer}:requested;
+    if(sample&&examplePhase!==sample.label){examplePhase=sample.label;onExamplePhase?.(sample.label);}
+    const design=requested.example?launchCameraDesign:requested.rotorDesign;
+    const rotorBank=bank(requested.example?{...current,rotorDesign:design}:current,seconds);
+    const t=sample?.orbitSeconds??orbitSeconds,phase=sample?.relativePhase??(2.15+rotorBank);
+    const earth=current.site==='earth'?earthTipFrame(t,phase,design,!current.commissioned):undefined;
+    if(earth&&host.clientWidth>=660){
+      track??=createEarthTrack(host);track.box.hidden=false;
+      track.update(now,t,phase,earth,design,current.commissioned);
+    }else if(track)track.box.hidden=true;
+    const basis=earth?optics(earth,!!current.transfer,current.commissioned,current.yaw,current.pitch):undefined;
+    updateAttitude(current,rotorBank,now,changedMount,earth,basis);
+    try{feed.render(current,seconds,rotorBank,earth,basis);}
     catch(e){
       if(host.dataset.renderer!=='webgl')throw e;
-      software();feed.render(current,clock.seconds,rotorBank);
+      software();feed.render(current,seconds,rotorBank,earth,basis);
     }
     if(moving&&(current.site!=='phobos'||current.transfer))schedule();
   }
@@ -207,6 +226,6 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,clock=
   return {invalidate:schedule,dispose(){
     active=false;cancelAnimationFrame(pending);resize.disconnect();observer?.disconnect();
     document.removeEventListener('visibilitychange',restart);
-    attitude.remove();feed.dispose();delete host.dataset.surface;delete host.dataset.renderer;
+    attitude.remove();track?.box.remove();feed.dispose();delete host.dataset.surface;delete host.dataset.renderer;
   }};
 }

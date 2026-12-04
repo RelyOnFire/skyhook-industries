@@ -8,6 +8,7 @@ not enter any physical model. No runtime hotlinks or texture requests per tick.
 | --- | --- | --- |
 | earth.webp | NASA Earth Observatory, Reto Stöckli and Blue Marble: Next Generation team; January 2004 | https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/january/world.200401.3x5400x2700.jpg |
 | earth-launch-atlantic.webp | Same NASA team and month; geographic detail for the Earth launch view | https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/january/world.200401.3x21600x10800.jpg |
+| earth-orbit-atlantic.webp | CIRA/NOAA, GOES-19 Advanced Baseline Imager, via NASA GIBS. One daylight GeoColor scan on 10 September 2026 at 17:30 UTC includes both the surface and its observed clouds. | [NASA Worldview scan](https://worldview.earthdata.nasa.gov/?p=geographic&l=GOES-East_ABI_GeoColor&t=2026-09-10-T17%3A30%3A00Z&v=-85,0,-45,40) · [NOAA product guide](https://www.star.nesdis.noaa.gov/goes/documents/QuickGuide_CIRA_Geocolor_20171019.pdf) |
 | moon.webp | NASA/GSFC Scientific Visualization Studio, Ernie Wright, LROC and LOLA; CGI Moon Kit, 2025 color map | https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg |
 | moon-launch-hadley.webp | NASA/GSFC/Arizona State University, Apollo 15 low-Sun controlled NAC mosaic B | https://data.lroc.im-ldi.com/lroc/view_rdr_product/NAC_ROI_APOLLO15LOB_E259N0038_5M |
 | mars.webp | Solar System Scope / INOVE, CC BY 4.0 | https://www.solarsystemscope.com/textures/download/2k_mars.jpg |
@@ -24,6 +25,12 @@ https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/bas
 https://svs.gsfc.nasa.gov/4720/,
 https://science.nasa.gov/resource/ceres-3d-model/,
 https://science.nasa.gov/3d-resources/mars-phobos/.
+
+The orbital Atlantic scan covers 85° W to 45° W and 0° to 40° N in EPSG:4326,
+with north at the top. Four adjoining 20° NASA GIBS tiles from the same scan
+were joined and reduced to a 3200 × 3200 WebP at quality 90. One output pixel
+spans 0.0125° on both axes, about 1.39 km north–south and 1.22 km east–west at
+the pickup latitude.
 
 Processing: the base-color PNG (`ceres_diff.jpg` image name) was extracted unchanged
 from the Ceres GLB's image bufferView. Each source was resized with Sharp to 2048 px
@@ -73,7 +80,7 @@ positions and the altitude readout come from the Earth simulation.
 
 The homepage uses a 1536 × 768 derivative of the Earth and cloud maps credited above. Rebuild it with `node scripts/prepare-overview-earth.mjs`.
 
-The onboard orbital camera uses NASA astronaut photograph **ISS047-E-069406**,
+The archived fixed Earth horizon plate uses NASA astronaut photograph **ISS047-E-069406**,
 20 April 2016, by the Expedition 47 crew aboard the International Space Station.
 The Bahamas, Cuba and the Florida peninsula are visible in this southward view.
 [NASA image record](https://images.nasa.gov/details/iss047e069406) ·
@@ -102,6 +109,7 @@ software layers from those same meshes, materials and equipment markings.
 
 For the Expeditions rotating mounts, `python scripts/render-orbital-panorama.py`
 projects the credited surface and cloud maps around the full rotation plane. The
-software camera combines these local panoramas with the Earth and Moon horizon
-photographs near their original pointing. Planet locations and weather in these
-representative shots are illustrative.
+lunar software camera combines its local panorama with the Moon horizon photograph
+near its original pointing. Both Earth renderers now project georeferenced imagery
+from the position and attitude of the tip. They use the GOES-19 observation in
+the Atlantic and the global surface and cloud maps elsewhere.

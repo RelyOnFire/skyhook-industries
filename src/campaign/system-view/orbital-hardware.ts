@@ -1,3 +1,4 @@
+import {armInExteriorCamera} from '../earth-orbit.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {SITE,type SiteId} from '../model.js';
@@ -11,7 +12,8 @@ const up=new T.Vector3(0,1,0),identity=new T.Quaternion(),tau=2*Math.PI;
  * bus is common to the site survey view; commissioned facilities add their
  * own guide mechanism. All dimensions below describe the visual rig in metres. */
 export function createOrbitalHardware(site:SiteId,commissioned:boolean){
-  const group=new T.Group(),surfaces=orbitalSurfaces(SITE[site].name);
+  const earthTip=commissioned&&site==='earth';
+  const group=new T.Group(),surfaces=orbitalSurfaces(SITE[site].name,earthTip);
   const materials:T.MeshStandardMaterial[]=[],buckets=new Map<T.Material,T.BufferGeometry[]>();
   function finish(name:string,color:string,metalness:number,roughness:number,map?:T.Texture){
     const material=new T.MeshStandardMaterial({name,color,metalness,roughness,map:map??null});
@@ -119,7 +121,86 @@ export function createOrbitalHardware(site:SiteId,commissioned:boolean){
     hose([[1.43,-.58,z],[1.41,-.49,z+.02],[1.42,-.45,z+.07],[1.69,-.45,z+.07],[1.72,-.49,z+.025],[1.69,-.58,z]],.022,steel);
   }
 
-  if(commissioned){
+  if(earthTip){
+    // At the Earth's tip the main arm is physically terminated on the load
+    // frame. Looking obliquely across it lets the tapes leave the image on
+    // their way to the hub. Only the near-field portion is resolvable here.
+    const root=vec([1.00,-.055,-2.83]),hubward=vec(armInExteriorCamera).normalize();
+    const across=vec([hubward.y,-hubward.x,0]).normalize();
+    const face=across.clone().cross(hubward);
+    const basis=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across,hubward,face));
+    const at=(x:number,y:number,z=0):XYZ=>root.clone().addScaledVector(across,x)
+      .addScaledVector(hubward,y).addScaledVector(face,z).toArray();
+    const block=(x:number,y:number,z:number,w:number,h:number,t:number,m:T.Material)=>
+      box(at(x,y,z),w,h,t,m,basis);
+    const tape=finish('Graphite load tapes','#606974',.21,.43);
+    const selvage=finish('Woven selvage','#a1a7aa',.19,.39);
+    const tie=finish('Secondary lacing','#707b82',.13,.53);
+
+    // Two pairs of stays pass the axial load on to the barrel's structural
+    // belts. The nearby black and orange leads terminate at local equipment.
+    block(0,-.143,0,.616,.089,.169,frame);
+    block(0,-.205,0,.617,.041,.19,graphite);
+    for(const side of [-1,1]){
+      for(const end of [-1,1]){
+        const x=1.47+side*.27,z=-2.64+end*.67;
+        box([x,-.503,z],.18,.065,.19,frame);
+        for(const offset of [-.053,.053])stud([x+offset,-.464,z],[0,1,0],.024);
+        rod([x,-.497,z],at(side*.268,-.165,end*.054),.049,graphite,.055);
+      }
+    }
+
+    // Each tape enters a wedge socket, with its own eye, clevis and retained
+    // pin. The width and the spacing depict the construction concept. The
+    // modeled load-bearing area depends on the selected design in Flight Studio.
+    const paths=[-.207,-.069,.069,.207];
+    const eye=new T.Shape();
+    eye.moveTo(-.051,0);eye.absarc(0,0,.051,Math.PI,2*Math.PI,false);
+    eye.lineTo(.044,.094);eye.lineTo(.025,.124);eye.lineTo(.044,.224);
+    eye.lineTo(.048,.276);eye.lineTo(-.048,.276);eye.lineTo(-.044,.224);
+    eye.lineTo(-.025,.124);eye.lineTo(-.044,.094);eye.closePath();
+    const bore=new T.Path();bore.absarc(0,0,.024,0,tau,true);eye.holes.push(bore);
+    const visibleArm=110;
+    for(const x of paths){
+      for(const side of [-1,1]){
+        const z=side*.044;
+        block(x,-.054,z,.087,.142,.023,frame);
+        rod(at(x,0,z-.012),at(x,0,z+.012),.043,frame,.043,28);
+      }
+      part(new T.ExtrudeGeometry(eye,{depth:.052,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,
+        bevelSegments:2,curveSegments:12}),anodized,at(x,0,-.026),basis);
+      rod(at(x,0,-.068),at(x,0,.066),.024,steel,.024,24);
+      rod(at(x,0,.062),at(x,0,.077),.031,steel,.031,6);
+      rod(at(x,0,.077),at(x,0,.079),.014,black,.014,12);
+      block(x,.232,0,.102,.069,.070,frame);
+      block(x,.26,0,.105,.021,.074,steel);
+      for(const offset of [-.031,.031])stud(at(x+offset,.23,.036),face.toArray(),.011);
+
+      const start=.265,finish=(visibleArm+start)*.5;
+      block(x,finish,0,.076,visibleArm-start,.004,tape);
+      for(const edge of [-.034,.034])block(x+edge,finish,.0005,.006,visibleArm-start,.004,selvage);
+      // The short protective sleeves surround the tape at the termination.
+      // Index wraps make individual members easy to follow in perspective.
+      block(x,.340,0,.080,.147,.014,graphite);
+      for(const y of [.403,.442,1.92,1.96,4.4,8.6]){
+        block(x,y,0,.079,.014,.006,y<.5?marker:selvage);
+      }
+    }
+    // Diagonal secondary ties bridge neighbouring primaries across a damaged
+    // bay. They are visibly lighter than the four continuous structural tapes.
+    const localZ=new T.Vector3(0,0,1);
+    for(const y of [.78,2.1,4.7,8.9,14.6]){
+      const step=.48;
+      for(let i=1;i<paths.length;i++){
+        for(const sign of [-1,1]){
+          const dx=sign*(paths[i]-paths[i-1]);
+          const turn=new T.Quaternion().setFromAxisAngle(localZ,-Math.atan2(dx,step));
+          const position=at((paths[i]+paths[i-1])*.5,y+step*.5,-.0035);
+          box(position,.012,Math.hypot(dx,step),.003,tie,basis.clone().multiply(turn));
+        }
+      }
+    }
+  }else if(commissioned){
     const pivot:XYZ=[1.07,-.19,-2.77],radius=.238;
     const px=pivot[0],py=pivot[1],pz=pivot[2];
     const axle=(x:number):XYZ=>[px+x,py,pz];

@@ -2,7 +2,7 @@ import * as T from 'three';
 
 /** Camera-distance surface finishes. Small procedural maps are made once per rig,
  * with no image requests or per-frame texture work. */
-export function orbitalSurfaces(siteName:string){
+export function orbitalSurfaces(siteName:string,earthTip=false){
   let seed=0x9384fe;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const textures:T.Texture[]=[];
@@ -95,8 +95,8 @@ export function orbitalSurfaces(siteName:string){
     ctx.fillStyle='#d3d5ce';ctx.fillRect(0,0,512,184);
     ctx.fillStyle='#2d363a';ctx.fillRect(12,12,488,37);
     ctx.fillStyle='#e7e9dd';ctx.font='bold 22px sans-serif';ctx.fillText('SKYHOOK  /  '+siteName.toUpperCase(),23,38);
-    ctx.fillStyle='#263036';ctx.font='bold 39px sans-serif';ctx.fillText('TRANSFER BUS',19,103);
-    ctx.font='19px monospace';ctx.fillText('OPTICAL HEAD   •   DATUM A',20,145);
+    ctx.fillStyle='#263036';ctx.font='bold 39px sans-serif';ctx.fillText(earthTip?'TIP TERMINAL':'TRANSFER BUS',19,103);
+    ctx.font='19px monospace';ctx.fillText(earthTip?'MAIN ARM   /   TO HUB':'OPTICAL HEAD   •   DATUM A',20,145);
     for(let i=0;i<26;i++){const x=370+i*4;ctx.fillRect(x,64,i%3+1,60);}
     ctx.strokeStyle='#737d7a';ctx.lineWidth=1;ctx.strokeRect(5,5,502,174);
   });

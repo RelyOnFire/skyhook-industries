@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import {LAUNCH_GEOGRAPHY} from './earth-orbit.js';
+export {LAUNCH_GEOGRAPHY} from './earth-orbit.js';
 
 /** Display-only geodetic surface; the launch motion retains its mean-radius model.
  * Axes/radii: NASA Earth Fact Sheet (WGS84). Longitude and geodetic latitude
  * follow the NASA Blue Marble equirectangular map, not a texture-space rotation.
  */
 const A=6378.137,B=6356.752314245,e2=1-B*B/(A*A),radians=Math.PI/180;
-export const LAUNCH_GEOGRAPHY={latitude:28.5,longitude:-72} as const;
 export const LAUNCH_REGION={west:-105,east:-40,south:0,north:55} as const;
 type Region={west:number;east:number;south:number;north:number};
 

@@ -250,6 +250,28 @@ def main():
             else:
                 assert renderer in {'webgl', 'software'}
             report['natural_camera_renderer'] = {'adapter': adapter, 'renderer': renderer}
+            # Exercise the same public welcome entry as a first-time visitor.
+            # Reduced motion initially holds the example. With regular motion
+            # the full handling sequence plays without creating a campaign.
+            phase = natural.locator('.orbital-slate strong')
+            expect(phase).to_have_text('Payload approach')
+            expect(natural.get_by_text('Example pass · no campaign loaded', exact=True)).to_be_visible()
+            assert records(natural) == []
+            natural.emulate_media(reduced_motion='no-preference')
+            expect(phase).to_have_text('Carrying payload', timeout=15000)
+            held = host.locator('canvas').screenshot()
+            expect(phase).to_have_text('Payload released', timeout=15000)
+            released = host.locator('canvas').screenshot()
+            assert held != released
+            natural.get_by_role('button', name='View tether exterior', exact=True).click()
+            expect(phase).to_have_text('Earth orbit')
+            expect(natural.locator('.orbital-arm-scale')).to_contain_text('950 km per arm')
+            expect(host.locator('.earth-trace')).to_have_attribute('d', re.compile('^M.+L'))
+            natural.get_by_role('button', name='Watch example pickup', exact=True).click()
+            expect(phase).to_have_text('Payload approach')
+            assert records(natural) == []
+            report['welcome_camera'] = 'Opening the camera shows capture, carry and release with no saved network.'
+
         finally:
             context.close()
 

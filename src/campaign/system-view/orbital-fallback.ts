@@ -1,4 +1,6 @@
-import {PerspectiveCamera} from 'three';
+import {PerspectiveCamera,type Matrix4} from 'three';
+import {createEarthGround} from './earth-ground-camera.js';
+import type {EarthFrame} from '../earth-orbit.js';
 import {createTransferCompositor} from './orbital-transfer-software.js';
 import {configureTransferCamera,createOrbitalTransfer} from './orbital-transfer.js';
 import type {OrbitalShot} from './orbital-camera.js';
@@ -21,6 +23,7 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
   let transfer:ReturnType<typeof createOrbitalTransfer>|undefined;
   let compositor:ReturnType<typeof createTransferCompositor>|undefined;
   let alive=true, selected='', surface:HTMLImageElement|null=null, hardware:HTMLImageElement|null=null;
+  let earth:ReturnType<typeof createEarthGround>|undefined;
   let phobos:ReturnType<typeof createPhobosOptics>|undefined;
   let surfaceLoaded=false, hardwareLoaded=false, panorama=false;
   let photoImage:HTMLImageElement|null=null,photograph:HTMLCanvasElement|null=null,earthshine:HTMLCanvasElement|null=null;
@@ -30,17 +33,21 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
     img.removeAttribute('src');
   }
   function select(shot:OrbitalShot,key:string){
-    phobos?.dispose();phobos=undefined;release(surface);release(hardware);release(photoImage);photoImage=null;photograph=null;selected=key;surfaceLoaded=false;hardwareLoaded=false;
+    earth?.dispose();earth=undefined;phobos?.dispose();phobos=undefined;release(surface);release(hardware);release(photoImage);photoImage=null;photograph=null;selected=key;surfaceLoaded=false;hardwareLoaded=false;
     earthshine=null;panorama=shot.commissioned&&shot.site!=='phobos';
     host.dataset.surface='loading';
     function load(file:string,principal:boolean){
       function finish(success:boolean){
         if(!alive||selected!==key)return;
+        if(principal&&surfaceLoaded&&success)return;
         if(principal)surfaceLoaded=success;
         else hardwareLoaded=success;
         if(!success)host.dataset.surface='unavailable';
         else if(surfaceLoaded&&hardwareLoaded)host.dataset.surface='ready';
         repaint();
+      }
+      if(principal&&shot.site==='earth'){
+        earth=createEarthGround(repaint,finish);return null;
       }
       if(principal&&shot.site==='phobos'){
         phobos=createPhobosOptics(finish);return null;
@@ -72,7 +79,7 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
       }else img.src='/expeditions/orbit/'+file+'.webp';
       return img;
     }
-    if(panorama&&(shot.site==='earth'||shot.site==='moon')){
+    if(panorama&&shot.site==='moon'){
       const image=new Image();photoImage=image;image.decoding='async';
       image.onload=()=>{
         if(!alive||selected!==key)return;
@@ -97,7 +104,7 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
     if(shot.site==='phobos'&&shot.commissioned){hardware=null;hardwareLoaded=true;}
     else hardware=load(key,false);
   }
-  return {render(shot:OrbitalShot,elapsed:number,rotorBank=0){
+  return {render(shot:OrbitalShot,elapsed:number,rotorBank=0,earthFrame?:EarthFrame,basis?:Matrix4){
     if(!alive||!host.clientWidth||!host.clientHeight)return;
     const key=shot.site+'-'+(shot.commissioned?'guide':'survey');
     if(key!==selected)select(shot,key);
@@ -109,7 +116,9 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
     const zoom=clamp(shot.zoom,.72,2.15),yaw=clamp(shot.yaw,-.55,.55),pitch=clamp(shot.pitch,-.32,.32);
     const focal=h*zoom/(2*baseLens),aimX=focal*Math.tan(yaw),aimY=focal*Math.tan(pitch);
     ctx.fillStyle=shot.site==='phobos'?'#000':'#020306';ctx.fillRect(0,0,w,h);
-    if(phobos){
+    if(earth&&earthFrame&&basis){
+      earth.draw(ctx,w,h,focal,earthFrame,basis,shot.playing);
+    }else if(phobos){
       const mode=phobosView(shot);
       const frame=phobosFraming(w,h,zoom,yaw,pitch,mode);
       for(const layer of phobos.layers(frame,mode)){
@@ -145,5 +154,5 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
       }
       ctx.drawImage(hardware,left,top,width,height);ctx.globalAlpha=1;
     }
-  },dispose(){alive=false;phobos?.dispose();transfer?.dispose();compositor?.dispose();release(surface);release(hardware);release(photoImage);photograph=null;canvas.remove();}};
+  },dispose(){alive=false;earth?.dispose();phobos?.dispose();transfer?.dispose();compositor?.dispose();release(surface);release(hardware);release(photoImage);photograph=null;canvas.remove();}};
 }

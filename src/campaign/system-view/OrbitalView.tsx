@@ -1,4 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
+import {DEFAULT} from '../../simulation/engine.js';
+import {earthInclination, launchCameraDesign} from '../earth-orbit.js';
 import {SITE, tetherCapacity, type Campaign, type SiteId} from '../model.js';
 import {activeOrbitalDepartures,type OrbitalEvent} from '../orbital-events.js';
 import type {TrafficItem} from '../traffic.js';
@@ -14,6 +16,7 @@ type Props = {
   events:readonly OrbitalEvent[]; traffic:readonly TrafficItem[]; clockDisabled:boolean; onToggleCampaign?:()=>void;
   trackedArrival?:OrbitalEvent; startExpanded?:boolean; replayTrackedArrival?:boolean;
   onWatchPickup?:(target:OrbitalEvent)=>Promise<OrbitalEvent|null>; pickupDisabled?:boolean;
+  resumeName?:string; onResume?:()=>void;
   onSite:(site:SiteId)=>void; onSystem:()=>void;
 };
 const fmt=(n:number)=>n.toLocaleString('en-US',{maximumFractionDigits:1});
@@ -24,7 +27,7 @@ const mounts:Record<SiteId,string>={
 };
 
 export default function OrbitalView({world,site,sites,playing,rate,events,traffic,clockDisabled,onToggleCampaign,onSite,onSystem,
-  trackedArrival,startExpanded,replayTrackedArrival,onWatchPickup,pickupDisabled}:Props){
+  trackedArrival,startExpanded,replayTrackedArrival,onWatchPickup,pickupDisabled,resumeName,onResume}:Props){
   const host=useRef<HTMLDivElement>(null), panel=useRef<HTMLDialogElement>(null), expandButton=useRef<HTMLButtonElement>(null);
   const camera=useRef<ReturnType<typeof createOrbitalCamera>|null>(null);
   const drag=useRef<{x:number;y:number;yaw:number;pitch:number}|null>(null);
@@ -32,6 +35,8 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   const [followNetwork,setFollowNetwork]=useState(false);
   const [motionOverride,setMotionOverride]=useState<boolean|null>(null);
   const [rotorTimeScale,setRotorTimeScale]=useState(DEFAULT_ROTOR_TIME_SCALE);
+  const [exampleLens,setExampleLens]=useState<'handling'|'exterior'>('handling');
+  const [examplePhase,setExamplePhase]=useState('Payload approach');
   const [reduced,setReduced]=useState(true);
   useEffect(()=>{
     const query=matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,17 +51,19 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   useEffect(()=>{if(feed.event)lastMount.current=feed.event.site;},[feed.event]);
   const mount=followNetwork?(feed.event?.site??lastMount.current):site;
   const commissioned=world?world.ports[mount].level>0:mount==='earth';
+  const example=!world&&mount==='earth';
+  const design=example?launchCameraDesign:world?.earthDesign?.design??DEFAULT;
   const shot=useRef<()=>OrbitalShot>(()=>({site:mount,commissioned,day:0,playing:moving,rate,...pose}));
   shot.current=()=>({site:mount,commissioned,day:world?.day??0,playing:moving,rate,...pose,
-    rotorDesign:world?.earthDesign?.design,rotorTimeScale,
+    rotorDesign:world?.earthDesign?.design,rotorTimeScale,example:example?exampleLens:undefined,
     transfer:feed.event?viewForTransfer(feed.event,feed.progress()):null});
   useEffect(()=>{
     if(!host.current)return;
-    try{camera.current=createOrbitalCamera(host.current,()=>shot.current());}
+    try{camera.current=createOrbitalCamera(host.current,()=>shot.current(),setExamplePhase);}
     catch{setFailed(true);}
     return ()=>{camera.current?.dispose();camera.current=null;};
   },[]);
-  useEffect(()=>camera.current?.invalidate(),[pose,mount,commissioned,moving,world?.day,rate,expanded,rotorTimeScale,feed.event,feed.phase,feed.settled]);
+  useEffect(()=>camera.current?.invalidate(),[pose,mount,commissioned,moving,world?.day,rate,expanded,rotorTimeScale,exampleLens,feed.event,feed.phase,feed.settled]);
   useLayoutEffect(()=>{if(startExpanded)setExpanded(true);},[startExpanded]);
   // Apply the full-screen layout before native dialog focus can scroll
   // toward a control at its old inline position.
@@ -107,7 +114,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   const nextArrival=inbound&&(!service||inbound.arrival<=service.nextDay);
   const standby=nextArrival&&inbound?`${inbound.label} due at ${inbound.toName} · Day ${fmt(inbound.arrival)}`
     :service?`Next scheduled attempt · ${SITE[service.from].name} → ${SITE[service.to].name} · Day ${fmt(service.nextDay)}`
-    :!world?'Continue a saved network or start one above to watch its freight.'
+    :example?'Eastbound over the Atlantic. The lower tip receives the equipment pallet and carries it to the upper release.':!world?'Continue a saved network or start one above to watch its freight.'
     :followNetwork?'Dispatch cargo or schedule a service to see its transfer.':null;
   function showPickup(event:OrbitalEvent,source:'live'|'replay'){
     setMotionOverride(true);feed.focus(event,source);
@@ -118,6 +125,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
     if(lastTransfer){setMotionOverride(true);feed.replay(lastTransfer);}
   }
   function showCampaignControls(){
+    if(onResume){onResume();return;}
     if(expanded)toggleExpanded();
     requestAnimationFrame(()=>{
       const control=document.querySelector<HTMLElement>('.campaign-start button:not(:disabled)');
@@ -132,17 +140,28 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
         aria-description="Drag or use the arrow keys to aim the camera. Use plus and minus to zoom."
         onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>{drag.current=null;}}
         onLostPointerCapture={()=>{drag.current=null;}} onKeyDown={keyDown}/>
-      <div className="orbital-slate"><span>{mount==='phobos'&&commissioned?'Phobos tether camera':'Onboard camera'}</span><strong>{mount==='phobos'?'Phobos':name+' orbit'}</strong></div>
+      <div className="orbital-slate"><span>{example?'Earth · Example pass':mount==='phobos'&&commissioned?'Phobos tether camera':'Onboard camera'}</span>
+        <strong>{example&&exampleLens==='handling'?examplePhase:mount==='phobos'?'Phobos':name+' orbit'}</strong>
+        {mount==='earth'&&<small>{example&&exampleLens==='handling'?'3 t equipment · ':''}{earthInclination(design)}° prograde</small>}
+        {world&&mount==='earth'&&<small>{active?(feed.source==='replay'?'Replay · ':'')+feed.phase:playing?'Listening for local traffic':'Campaign paused'}</small>}
+      </div>
+      {mount==='earth'&&commissioned&&<div className="orbital-arm-scale" aria-label={'Tether layout. Camera at one tip, '+fmt(design.spanKm/2)+' km to the hub, then '+fmt(design.spanKm/2)+' km to the opposite tip.'}>
+        <div className="arm-stations" aria-hidden="true"><i/><b/><i/></div>
+        <div className="arm-names"><span>Tip camera</span><span>Hub</span><span>Far tip</span></div>
+        <small>{fmt(design.spanKm/2)} km per arm</small>
+      </div>}
       {mount==='phobos'&&commissioned&&(!active||active.flight.mode==='tether')&&
         <div className="phobos-orientation">{active?'Outward terminal':<><span>↗ Outward arm</span><span>↙ Toward Mars</span></>}</div>}
       {(failed)&&<div className="system-error">Camera unavailable. <button onClick={onSystem}>Open 3D system</button></div>}
     </div>
     <div className="orbital-deck">
+    {world&&!followNetwork&&(!active||feed.settled||active.flight.mode==='tug')&&
+      <PickupWatch world={world} site={mount} events={events} disabled={pickupDisabled??clockDisabled} onWatchPickup={onWatchPickup} onShowPickup={showPickup}/>}
     <section className="orbital-traffic" aria-label="Orbital traffic">
       <div className="orbital-manifest">
         <span className="orbital-feed-state">{active
           ?(feed.source==='replay'?'Replay':feed.settled?(active.phase==='arrival'?'Delivered':'Pickup complete'):'Campaign transfer')+' · Day '+fmt(active.day)
-          :world?(playing?'Campaign running':moving?'Camera preview · Campaign paused':'Campaign paused')+' · Day '+fmt(world.day):'Survey view'}</span>
+          :world?(playing?'Campaign running':moving?'Camera preview · Campaign paused':'Campaign paused')+' · Day '+fmt(world.day):example?'Example pass · no campaign loaded':'Survey view'}</span>
         {active?<><strong>{active.flight.label} · {fmt(active.flight.mass)} t {active.flight.cargo.toLowerCase()}</strong>
           <span>{active.flight.fromName} → {active.flight.toName} <span className="orbital-separator">/</span> {active.phase==='arrival'?'Arrival':'Departure'} at {name}</span>
           <span className="orbital-phase">{feed.phase}{active.flight.serviceId?' · Service '+active.flight.serviceId:''}{active.flight.customer?' · Customer freight':''}</span></>
@@ -154,15 +173,13 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
         {(lastTransfer||isTrackedReceipt)&&<button type="button" onClick={replay}>{isTrackedReceipt?'Replay this arrival':'Replay last transfer'}</button>}
         {trackedArrival&&<button type="button" onClick={onSystem}>Back to 3D system</button>}
       </div>}
-      {!world&&<div className="orbital-director"><button type="button" onClick={showCampaignControls}>Open campaign controls</button></div>}
+      {!world&&<div className="orbital-director">{example&&<button type="button" onClick={()=>{setExampleLens(exampleLens==='handling'?'exterior':'handling');setMotionOverride(true);}}>{exampleLens==='handling'?'View tether exterior':'Watch example pickup'}</button>}<button type="button" onClick={showCampaignControls}>{onResume?'Continue '+resumeName:'Open campaign controls'}</button></div>}
     </section>
-    {world&&!followNetwork&&(!active||feed.settled||active.flight.mode==='tug')&&
-      <PickupWatch world={world} site={mount} events={events} disabled={pickupDisabled??clockDisabled} onWatchPickup={onWatchPickup} onShowPickup={showPickup}/>}
     <div className="orbital-console">
       <label className="orbital-target">Camera mount<select aria-label="3D camera target" value={mount} onChange={e=>changeSite(e.target.value as SiteId)}>
         {sites.map(id=><option key={id} value={id}>{SITE[id].name} · {(world?world.ports[id].level>0:id==='earth')?mounts[id]:'Survey camera'}</option>)}
       </select></label>
-      {commissioned&&mount!=='phobos'&&<label className="orbital-target orbital-speed">Rotor speed<select aria-label="Rotor speed"
+      {commissioned&&mount!=='phobos'&&!(example&&exampleLens==='handling')&&<label className="orbital-target orbital-speed">Rotor speed<select aria-label="Rotor speed"
         value={rotorTimeScale} onChange={event=>setRotorTimeScale(Number(event.target.value))}>
         <option value={DEFAULT_ROTOR_TIME_SCALE}>Time-lapse · {DEFAULT_ROTOR_TIME_SCALE}×</option><option value={1}>Real time · 1×</option>
       </select></label>}
@@ -177,9 +194,9 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
     </div>
     </div>
     <p className="orbital-caption">{commissioned
-      ?(mount==='phobos'?'The lower arm points toward Mars. The upper arm extends from the opposite side of Phobos into space.'
+      ?(mount==='earth'?'The four dark tapes seat in separate sockets at the tip and run to the rotating hub. The short amber cable is a service line. Tape width in this close-up illustrates the fitting.':mount==='phobos'?'The lower arm points toward Mars. The upper arm extends from the opposite side of Phobos into space.'
           :'The camera rides the rotating tip. Rotor speed controls how fast the horizon moves past the hardware.')
       :'Survey camera · tether awaiting construction.'} {world&&commissioned?'Campaign payload capacity '+tetherCapacity(world,mount)+' t. ':''}
-      Flight times and cargo come from the campaign. Close-up maneuvers play at viewing speed and illustrate the handling sequence. <a href="/lab/method/#imagery">Imagery credits</a></p>
+      {example?'The example compresses one lower pickup, loaded half-turn and upper release into 14 seconds.': 'Flight times and cargo come from the campaign. Close-up maneuvers play at viewing speed.'} {mount==='earth'&&commissioned&&<><a href="/lab/">Test tether loads in Flight Studio</a> · </>}<a href="/lab/method/#imagery">Imagery credits</a></p>
   </dialog>;
 }

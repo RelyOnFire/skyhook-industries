@@ -1,3 +1,5 @@
+import {atlanticObservation} from './earth-imagery.js';
+import type {EarthFrame} from '../earth-orbit.js';
 import * as T from 'three';
 import type {SiteId} from '../model.js';
 import {createPhobosCameraPlate} from './phobos-webgl.js';
@@ -22,7 +24,9 @@ uniform vec2 lens,photoLens;
 uniform mat3 basis,geographic,photoView,track;
 uniform vec3 sun,neutral,loaded;
 uniform float height,earth,photoReady,photoExposure;
-uniform sampler2D surface,clouds,regional,photoMap;
+uniform sampler2D surface,clouds,regional,photoMap,observation;
+uniform vec4 observationBounds;
+uniform float observationReady,observationFeather;
 const float pi=3.14159265359;
 vec2 coordinates(vec3 n){
   vec3 v=geographic*n;
@@ -63,10 +67,8 @@ void main(){
         float cloudRadius=1.+7./6371.;
         vec3 nc=normalize(eye+ray*(along-sqrt(max(0.,cloudRadius*cloudRadius-impact*impact))));
         vec2 cuv=coordinates(nc);
-        float fine=texture2D(clouds,fract(cuv*6.7+vec2(.2,.71))).r+
-          .45*texture2D(clouds,fract(cuv*27.+vec2(.24,.09))).r;
-        float coverage=texture2D(clouds,cuv).r*(.7+1.15*fine);
-        float cloud=smoothstep(.08,.75,coverage)*loaded.y;
+        float coverage=texture2D(clouds,cuv).r;
+        float cloud=smoothstep(.04,.90,coverage)*loaded.y;
         float shadow=texture2D(clouds,cuv+vec2(.00045,.00028)).r*loaded.y;
         ground*=1.-.24*shadow;
         // The ocean is darker and bluer than the land in the regional Blue Marble image.
@@ -78,6 +80,14 @@ void main(){
         ground+=vec3(.51,.46,.39)*glint;
         ground=mix(ground,vec3(.89,.94,1.)*(.30+1.04*lit),cloud*.91);
         vec3 haze=mix(vec3(.12,.26,.45),vec3(.21,.46,.77),lit);
+        vec2 observedUV=(uv-observationBounds.xy)*observationBounds.zw;
+        vec2 border=min(observedUV,1.-observedUV);
+        float coverageWeight=smoothstep(0.,observationFeather,min(border.x,border.y))*observationReady;
+        if(coverageWeight>0.){
+          // This observed colour already includes the clouds in this scene.
+          vec3 observed=texture2D(observation,clamp(observedUV,0.,1.)).rgb;
+          ground=mix(ground,observed*(.14+1.15*lit),coverageWeight);
+        }
         ground=mix(ground,haze,grazing*(.26+.26*lit));
       }
       col=ground;
@@ -118,7 +128,11 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
   const scene=new T.Scene(),screenCamera=new T.Camera(),geometry=new T.PlaneGeometry(2,2);
   const placeholder=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
   placeholder.needsUpdate=true;
+  const {west,east,south,north,feather}=atlanticObservation;
   const uniforms={
+    observation:{value:placeholder as T.Texture},observationReady:{value:0},
+    observationBounds:{value:new T.Vector4((west+180)/360,(south+90)/180,360/(east-west),180/(north-south))},
+    observationFeather:{value:feather/(east-west)},
     lens:{value:new T.Vector2()},photoLens:{value:new T.Vector2()},basis:{value:new T.Matrix3()},geographic:{value:new T.Matrix3()},
     photoView:{value:new T.Matrix3()},track:{value:new T.Matrix3()},photoReady:{value:0},photoExposure:{value:1},photoMap:{value:placeholder as T.Texture},
     sun:{value:new T.Vector3(-.72,.64,.34).normalize()},neutral:{value:new T.Color()},
@@ -136,6 +150,7 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
     site=next;
     const token=++generation;
     uniforms.surface.value=uniforms.clouds.value=uniforms.regional.value=placeholder;
+    uniforms.observation.value=placeholder;uniforms.observationReady.value=0;
     uniforms.photoMap.value=placeholder;uniforms.photoReady.value=0;
     phobos?.dispose();phobos=undefined;
     maps.forEach(t=>t.dispose());maps.length=0;
@@ -146,7 +161,7 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
       });
       return;
     }
-    const frame=frames[next],earth=next==='earth',photographic=earth||next==='moon';
+    const frame=frames[next],earth=next==='earth',photographic=next==='moon';
     uniforms.loaded.value.set(0,0,0);
     uniforms.height.value=frame.distance/frame.radius;
     uniforms.earth.value=earth?1:0;
@@ -157,17 +172,18 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
     baseGeo.makeBasis(east,radial,east.clone().cross(radial));
     let remainingAlbedo=earth?3:photographic?2:1;
     function albedoFailed(){
-      if(!disposed&&generation===token&&--remainingAlbedo===0&&!uniforms.loaded.value.x&&!uniforms.loaded.value.z&&!uniforms.photoReady.value){
+      if(!disposed&&generation===token&&--remainingAlbedo===0&&!uniforms.loaded.value.x&&!uniforms.loaded.value.z&&!uniforms.photoReady.value&&!uniforms.observationReady.value){
         host.dataset.surface='unavailable';invalidate();
       }
     }
-    function load(key:'surface'|'clouds'|'regional',file:string,index:number){
+    function load(key:'surface'|'clouds'|'regional'|'observation',file:string,index?:number){
       const texture=loader.load('/textures/'+file,map=>{
         if(disposed||generation!==token){map.dispose();return;}
         if(key!=='clouds')map.colorSpace=T.SRGBColorSpace;
-        if(key!=='regional')map.wrapS=T.RepeatWrapping;
+        if(key==='surface'||key==='clouds')map.wrapS=T.RepeatWrapping;
         map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-        map.needsUpdate=true;uniforms[key].value=map;uniforms.loaded.value.setComponent(index,1);
+        map.needsUpdate=true;uniforms[key].value=map;
+        if(index!==undefined)uniforms.loaded.value.setComponent(index,1);else uniforms.observationReady.value=1;
         if(key!=='clouds')host.dataset.surface='ready';
         invalidate();
       },undefined,()=>{if(key!=='clouds')albedoFailed();});
@@ -182,16 +198,28 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
       },undefined,albedoFailed));
     }
     load('surface',frame.body+'.webp',0);
-    if(earth){load('regional','earth-launch-atlantic.webp',2);load('clouds','earth-clouds.webp',1);}
+    if(earth){load('observation',atlanticObservation.file);load('regional','earth-launch-atlantic.webp',2);load('clouds','earth-clouds.webp',1);}
   }
-  return {draw(next:SiteId,view:T.PerspectiveCamera,seconds:number,rotorBank=0,mode:PhobosView='survey'){
+  return {draw(next:SiteId,view:T.PerspectiveCamera,seconds:number,rotorBank=0,mode:PhobosView='survey',earthFrame?:EarthFrame,earthBasis?:T.Matrix4){
     if(site!==next)select(next);
     if(next==='phobos'){
       const zoom=Math.tan(27*rad)/Math.tan(view.fov*rad*.5);
       phobos?.draw(renderer,view.aspect,zoom,view.rotation.y,view.rotation.x,mode);
       return;
     }
+    if(next==='earth'&&earthFrame&&earthBasis){
+      const f=earthFrame, m=geo.elements;
+      for(let i=0;i<3;i++){m[i]=f.right[i];m[4+i]=f.up[i];m[8+i]=f.aft[i];}
+      uniforms.geographic.value.setFromMatrix4(geo);
+      uniforms.basis.value.setFromMatrix4(earthBasis);
+      uniforms.height.value=f.height;uniforms.sun.value.fromArray(f.sun);
+      const half=Math.tan(view.fov*rad*.5);
+      uniforms.lens.value.set(half*view.aspect,half);
+      renderer.render(scene,screenCamera);
+      return;
+    }
     const frame=frames[next];
+    uniforms.sun.value.set(-.72,.64,.34).normalize();
     const gate=Math.max(0,1-Math.abs(Math.atan2(Math.sin(rotorBank),Math.cos(rotorBank)))/.50);
     uniforms.photoExposure.value=gate*gate*(3-2*gate);
     // Holding the camera on a limb lets terrain transit below the mounting plate.
