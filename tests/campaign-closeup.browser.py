@@ -9,6 +9,7 @@ import re
 import subprocess
 import threading
 from playwright.sync_api import sync_playwright, expect
+from campaign_orbital_traffic import verify_live_traffic, check_phobos_landscape
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,10 +35,11 @@ RECORDS = """async () => {
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable')
+    parser.add_argument('--operations-only', action='store_true', help='Run the campaign-connected orbital transfers')
     parser.add_argument('--orbital-only', action='store_true', help='Run the orbital camera and network playback regressions')
     parser.add_argument('--origin', help='Check a published branch in an isolated browser profile')
     args = parser.parse_args()
-    out = ROOT / 'qa/browser' / ('orbital-camera' if args.orbital_only else 'campaign-closeup')
+    out = ROOT / 'qa/browser' / ('orbital-traffic' if args.operations_only else 'orbital-camera' if args.orbital_only else 'campaign-closeup')
     out.mkdir(parents=True, exist_ok=True)
     server = None
     if args.origin:
@@ -50,7 +52,7 @@ def main():
 
     prepared = subprocess.run(['node', '--input-type=module', '-e', """
         import {readFileSync} from 'node:fs';
-        import {createCampaign,validateCampaign,dispatch,advance,exportCampaign} from './.lab-test/campaign/model.js';
+        import {createCampaign,validateCampaign,dispatch,advance,exportCampaign,addService} from './.lab-test/campaign/model.js';
         let world=createCampaign('closeup-fixture','Departure rehearsal');
         world.ports.earth.level=3;world.fuelT=1000;
         Object.assign(world.ports.moon,{level:3,materialsT:100,equipmentT:20});
@@ -61,6 +63,13 @@ def main():
         world=dispatch(world,'moon','phobos',5,'tether','materials');
         world=advance(world,1);
         world=dispatch(world,'earth','phobos',3,'tether','materials');
+        let handoff=createCampaign('camera-operations','Orbital operations');
+        handoff.ports.earth.level=3;
+        Object.assign(handoff.ports.moon,{level:3,materialsT:50,equipmentT:12});
+        handoff.fuelT=200;
+        const service=addService(handoff,'moon','earth',6,'tether','materials',3650);
+        const tug=dispatch(handoff,'earth','phobos',3,'tug','equipment');
+        const nearArrival=advance(tug,Math.floor(tug.flights[0].arrival)-tug.day);
         const mature=validateCampaign(JSON.parse(readFileSync('tests/fixtures/campaign-v5.json','utf8')).state);
         mature.id='closeup-mirrors';mature.name='Mirror route exclusion';
         // Recreate the reported late-game workload using real scheduled services and production.
@@ -68,7 +77,8 @@ def main():
         late.id='camera-playback-fixture';late.name='Orbital camera rehearsal';
         console.log(JSON.stringify({
             cargo:JSON.parse(exportCampaign(world)), mirrors:JSON.parse(exportCampaign(mature)),
-            late:JSON.parse(exportCampaign(late))
+            late:JSON.parse(exportCampaign(late)), handoff:JSON.parse(exportCampaign(handoff)),
+            service:JSON.parse(exportCampaign(service)), nearArrival:JSON.parse(exportCampaign(nearArrival))
         }));
     """], cwd=ROOT, text=True, capture_output=True, check=True)
     fixtures = json.loads(prepared.stdout)
@@ -316,6 +326,9 @@ def main():
             phobos = surface(dialog, 'Phobos', graphics)
             photo = phobos.locator('canvas').screenshot(path=str(out / f'orbital-phobos-{graphics}-{width}.png'))
             assert photo != still, 'Earth and Phobos should have different surfaces'
+            # The old view showed Mars alone. A different picture is insufficient.
+            landscape = check_phobos_landscape(camera.screenshot(), camera, width, height)
+            report.setdefault('phobos_landscape', {})[graphics] = landscape
             assert not dialog.evaluate('e => e.scrollWidth > e.clientWidth+1')
             assert not camera.evaluate('document.documentElement.scrollWidth > innerWidth+1')
             if graphics == 'webgl':
@@ -373,6 +386,12 @@ def main():
             detail_requests = []
             page.on('request', lambda request: detail_requests.append(request.url) if '/textures/earth-launch-atlantic.webp' in request.url else None)
             try:
+                verify_live_traffic(browser, import_world, records, out, report)
+                done('Real manual, scheduled and arriving freight drives the orbital camera, including complete transfers inside one fast campaign tick')
+                if args.operations_only:
+                    assert not report['errors'], report['errors']
+                    report['status'] = 'passed'
+                    return
                 verify_default_renderer(browser)
                 for graphics, width, height in [('webgl', 1440, 960), ('software', 390, 844)]:
                     verify_orbital_camera(browser, graphics, width, height)

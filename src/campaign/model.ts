@@ -248,6 +248,7 @@ function launch(next: Campaign, from: SiteId, to: SiteId, cargoT: number, mode: 
   const flight: Shipment = { id: next.nextShipment++, from, to, cargoT, fuelT: plan.fuelT, mode, kind, serviceId, contractId, departed: next.day, arrival: next.day + plan.duration };
   next.flights.push(flight);
   note(next,'Flight '+flight.id+': '+cargoT+' t '+CARGO[kind].toLowerCase()+' dispatched from '+SITE[from].name+' to '+SITE[to].name+(serviceId?' by service '+serviceId:'')+'.');
+  return flight;
 }
 export function dispatch(world: Campaign, from: SiteId, to: SiteId, cargoT: number, mode: Shipment['mode'], kind: CargoKind = 'materials'): Campaign {
   const next = edit(world); launch(next,from,to,cargoT,mode,kind,null); return next;
@@ -468,10 +469,11 @@ function deploy(w: Campaign) {
   }
   w.solar.deployments=w.solar.deployments.filter(d=>d.arrival>w.day+EPS);
 }
-function arrive(w: Campaign) {
+function arrive(w: Campaign, onTransfer?: TransferObserver) {
   const arrived=w.flights.filter(f=>f.arrival<=w.day+EPS).sort((a,b)=>a.arrival-b.arrival||a.id-b.id);
   for (const f of arrived) {
     const contract=f.contractId===null?null:contractById(w,f.contractId);
+    onTransfer?.({phase:'arrival',shipment:{...f},customer:isCustomerFreight(w,f)});
     if(contract?.status==='active'&&f.arrival<=contract.dueDay+EPS) {
       const offer=contractOffer(contract.offerId);
       contract.deliveredT+=f.cargoT;
@@ -496,7 +498,14 @@ export type BlockedDeparture =
   | { kind:'service'; serviceId:number; day:number; reason:string }
   | { kind:'mirrors'; day:number; reason:string };
 
-export function advance(world: Campaign, days: number, onBlocked?: (departure:BlockedDeparture)=>void): Campaign {
+/** Successful transfers, reported in processing order. The observer receives a
+ * detached manifest and cannot change the campaign or its forecast. */
+export type TransferObserver = (event:
+  | {phase:'departure'|'arrival'; shipment:Readonly<Shipment>; customer:boolean}
+  | {phase:'departure'; deployment:Readonly<Deployment>}
+)=>void;
+
+export function advance(world: Campaign, days: number, onBlocked?: (departure:BlockedDeparture)=>void, onTransfer?:TransferObserver): Campaign {
   if (!Number.isFinite(days) || days <= 0 || world.day + days > LIMITS.days) throw Error('Choose a positive time step within the campaign horizon.');
   const next=edit(world), target=world.day+days;
   // Arrivals precede bookings at the same instant; older services get first use.
@@ -509,7 +518,7 @@ export function advance(world: Campaign, days: number, onBlocked?: (departure:Bl
       ...(next.belt.nextCycleDay===null?[]:[next.belt.nextCycleDay]),
       ...(next.solar.autoLaunch&&next.solar.nextLaunchDay!==null?[next.solar.nextLaunchDay]:[])];
     const at=Math.min(...events); produce(next,Math.max(0,at-next.day)); next.day=at;
-    arrive(next); arriveRivals(next); deploy(next);
+    arrive(next,onTransfer); arriveRivals(next); deploy(next);
     for(const contract of next.commerce.contracts)if(contract.status==='active'&&contract.dueDay<=at+EPS)settleContract(next,contract,'expired');
     pruneContracts(next);
     if(next.commerce.market.nextReviewDay<=at+EPS)reviewMarket(next);
@@ -521,7 +530,8 @@ export function advance(world: Campaign, days: number, onBlocked?: (departure:Bl
       if(service.contractId!==null&&(contractById(next,service.contractId).status!=='active'||contractRemaining(next,service.contractId).unassignedT===0)){service.enabled=false;continue;}
       const plan=serviceFlightPlan(next,service);
       if(!plan.reason) {
-        launch(next,service.from,service.to,plan.cargoT,service.mode,service.kind,service.id,service.contractId);
+        const flight=launch(next,service.from,service.to,plan.cargoT,service.mode,service.kind,service.id,service.contractId);
+        onTransfer?.({phase:'departure',shipment:{...flight},customer:isCustomerFreight(next,flight)});
         service.dispatched++; service.nextDay=at+service.intervalDays;
         if(service.contractId!==null&&contractRemaining(next,service.contractId).unassignedT===0)stopContractServices(next,service.contractId);
       } else {
@@ -533,7 +543,9 @@ export function advance(world: Campaign, days: number, onBlocked?: (departure:Bl
       const launch=automaticMirrorPlan(next);
       const reason=automaticMirrorLaunchReason(next);
       if(!reason) {
-        launchMirrorsInto(next,launch.massT); next.solar.nextLaunchDay=at+launch.intervalDays;
+        const deployment=launchMirrorsInto(next,launch.massT);
+        onTransfer?.({phase:'departure',deployment:{...deployment}});
+        next.solar.nextLaunchDay=at+launch.intervalDays;
       } else {
         onBlocked?.({kind:'mirrors',day:at,reason});
         next.solar.nextLaunchDay=at+1;
@@ -706,8 +718,10 @@ function launchMirrorsInto(w: Campaign, massT: number) {
   w.solar.mirrorsT=Math.max(0,w.solar.mirrorsT-massT);w.fuelT=Math.max(0,w.fuelT-plan.fuelT);
   w.ports.mercury.readyDay=w.day+2/w.ports.mercury.level;
   const id=w.solar.nextDeployment++;
-  w.solar.deployments.push({id,massT,departed:w.day,arrival:w.day+plan.duration});
+  const deployment:Deployment={id,massT,departed:w.day,arrival:w.day+plan.duration};
+  w.solar.deployments.push(deployment);
   note(w,'Mirror launch '+id+': '+massT+' t departed Mercury for the solar swarm.');
+  return deployment;
 }
 export function launchMirrors(w: Campaign, massT:number=SOLAR.launchT): Campaign {
   const next=edit(w);launchMirrorsInto(next,massT);return next;

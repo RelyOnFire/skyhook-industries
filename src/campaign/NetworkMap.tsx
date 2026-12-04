@@ -3,8 +3,10 @@ import {useMapTrafficPlayback} from './use-map-traffic-playback.js';
 import PlanetDisc from '../visuals/PlanetDisc.js';
 import type { Campaign, SiteId } from './model.js';
 import { ROUTES, SITE, SITES, swarmPower } from './model.js';
+import type {OrbitalEvent} from './orbital-events.js';
 import { trafficItems, type TrafficId, type TrafficItem } from './traffic.js';
 
+const noEvents:readonly OrbitalEvent[]=[];
 const SystemView=lazy(()=>import('./system-view/SystemView.js'));
 
 const OrbitalView=lazy(()=>import('./system-view/OrbitalView.js'));
@@ -46,7 +48,7 @@ function OrbitalTether({site,cx,cy,radius,seconds,phase,commissioned=true,loadIm
     </g></g>
   </g>;
 }
-export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWatch,playing,daysPerSecond=1,route}:{world:Campaign|null;selected:SiteId;onSelect:(id:SiteId)=>void;tracked:TrafficId|null;onTrack?:(id:TrafficId|null)=>void;onWatch?:(origin:'earth'|'moon')=>void;playing:boolean;daysPerSecond?:number;route?:{from:SiteId;to:SiteId}}) {
+export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWatch,playing,daysPerSecond=1,events=noEvents,clockDisabled=false,onToggleCampaign,route}:{world:Campaign|null;selected:SiteId;onSelect:(id:SiteId)=>void;tracked:TrafficId|null;onTrack?:(id:TrafficId|null)=>void;onWatch?:(origin:'earth'|'moon')=>void;playing:boolean;daysPerSecond?:number;events?:readonly OrbitalEvent[];clockDisabled?:boolean;onToggleCampaign?:()=>void;route?:{from:SiteId;to:SiteId}}) {
   const visual=useRef<HTMLDivElement>(null),[previewVisible,setPreviewVisible]=useState(false);
   const [view,setView]=useState<View>('map'),[viewReady,setViewReady]=useState(false);
   const [cameraSite,setCameraSite]=useState<SiteId>('earth');
@@ -106,7 +108,7 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
     </div>
     {world&&onWatch&&<div className="map-actions"><a className="map-capture-link" href="/lab/campaign/capture/">Fly Capture station ↗</a><button type="button" onClick={()=>onWatch('earth')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Earth launch</button><button type="button" onClick={()=>onWatch('moon')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Moon launch</button></div>}
      {view==='orbital'?<Suspense fallback={<p className="system-loading" role="status">Opening orbital camera…</p>}>
-      <OrbitalView key={world?.id??'preview'} world={world} site={visibleSites.includes(cameraSite)?cameraSite:'earth'} sites={visibleSites} playing={playing} rate={daysPerSecond}
+      <OrbitalView key={world?.id??'preview'} world={world} site={visibleSites.includes(cameraSite)?cameraSite:'earth'} sites={visibleSites} playing={playing} rate={daysPerSecond} events={events} traffic={traffic} clockDisabled={clockDisabled} onToggleCampaign={onToggleCampaign}
         onSite={site=>{changeView('orbital',site);onSelect(site);}} onSystem={()=>changeView('3d')}/>
     </Suspense>:view==='3d'?<Suspense fallback={<p className="system-loading" role="status">Opening 3D system…</p>}><SystemView key={world?.id??'preview'} world={world} selected={selected} onSelect={onSelect} traffic={traffic} tracked={tracked} onTrack={onTrack} route={route} playing={playing} daysPerSecond={daysPerSecond} onOrbital={site=>changeView('orbital',site)} onChart={()=>changeView('map')}/></Suspense>:<div ref={visual} className="map-visual">
     <svg key={world?.id??'preview'} viewBox="0 0 1000 550" role="group" aria-label="Transport network connecting Earth, the Moon and Phobos, with Mercury available through the solar swarm expedition and Ceres through Phobos. Orbital motion is illustrative and follows Play and Pause.">

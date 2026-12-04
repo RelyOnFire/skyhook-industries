@@ -1,4 +1,4 @@
-import { CARGO, SITE, isCustomerFreight, type Campaign, type SiteId } from './model.js';
+import { CARGO, SITE, isCustomerFreight, type Campaign, type Deployment, type Shipment, type SiteId } from './model.js';
 
 /** Presentation-only identities: cargo and mirror launch numbers can overlap. */
 export type TrafficId = `cargo-${number}` | `mirror-${number}`;
@@ -8,12 +8,23 @@ export interface TrafficItem {
   kind: 'materials' | 'equipment' | 'water' | 'mirrors'; cargo: string;
   mode?: 'tug' | 'tether';
   departed: number; arrival: number; customer?: boolean;
+  serviceId?:number|null; contractId?:number|null;
+}
+
+export function cargoTrafficItem(flight:Readonly<Shipment>,customer:boolean):TrafficItem {
+  return {id:`cargo-${flight.id}`,label:'Flight '+flight.id,from:flight.from,to:flight.to,
+    fromName:SITE[flight.from].name,toName:SITE[flight.to].name,mass:flight.cargoT,customer,
+    kind:flight.kind,cargo:CARGO[flight.kind],mode:flight.mode,departed:flight.departed,arrival:flight.arrival,
+    serviceId:flight.serviceId,contractId:flight.contractId};
+}
+export function mirrorTrafficItem(deployment:Readonly<Deployment>):TrafficItem {
+  return {id:`mirror-${deployment.id}`,label:'Mirror launch '+deployment.id,from:'mercury',to:'swarm',
+    fromName:'Mercury',toName:'Solar swarm',mass:deployment.massT,kind:'mirrors',cargo:'Mirrors',
+    departed:deployment.departed,arrival:deployment.arrival};
 }
 export function trafficItems(world: Campaign): TrafficItem[] {
   return [
-    ...world.flights.map(f=>({id:`cargo-${f.id}` as const,label:'Flight '+f.id,from:f.from,to:f.to,
-      fromName:SITE[f.from].name,toName:SITE[f.to].name,mass:f.cargoT,customer:isCustomerFreight(world,f),kind:f.kind,cargo:CARGO[f.kind],mode:f.mode,departed:f.departed,arrival:f.arrival})),
-    ...world.solar.deployments.map(d=>({id:`mirror-${d.id}` as const,label:'Mirror launch '+d.id,from:'mercury' as const,to:'swarm' as const,
-      fromName:'Mercury',toName:'Solar swarm',mass:d.massT,kind:'mirrors' as const,cargo:'Mirrors',departed:d.departed,arrival:d.arrival})),
+    ...world.flights.map(f=>cargoTrafficItem(f,isCustomerFreight(world,f))),
+    ...world.solar.deployments.map(mirrorTrafficItem),
   ].sort((a,b)=>a.arrival-b.arrival||a.id.localeCompare(b.id));
 }

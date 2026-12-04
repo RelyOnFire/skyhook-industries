@@ -85,9 +85,17 @@ far-side horizon and Leonov crater photographed during Apollo 16 in April 1972.
 NASA JSC, **AS16-118-18964** ·
 [NASA image record](https://images.nasa.gov/details/as16-118-18964) ·
 [original 4123 × 4123 scan](https://images-assets.nasa.gov/image/as16-118-18964/as16-118-18964~orig.jpg).
-The same script projects the credited Mercury, Ceres and Mars maps into fixed-lens plates
-for the software camera. At Phobos the disc in the sky is Mars, viewed from a
-representative 9376 km planetocentric distance. Optics, light and camera motion
+The same script projects the credited Mercury and Ceres maps into fixed-lens plates
+for the software camera. At Phobos the camera looks back toward the anchored end of
+the tether. Both renderers use a local 2560 × 2560 crop of
+[PIA10368, Phobos from 6,800 Kilometers](https://www.jpl.nasa.gov/images/pia10368-phobos-from-6800-kilometers-color/),
+a HiRISE colour photograph taken by Mars Reconnaissance Orbiter on 23 March
+2008. Credit NASA/JPL-Caltech/University of Arizona. The optical plate removes
+the detector footprint in dark sky and rotates the source to match the
+sunward side of the rig. The framing is illustrative, and the original angular
+size through the HiRISE telescope is independent of this camera’s field of view.
+The local Viking-map rendering supplies the backdrop if the photograph is
+unavailable. Optics, light and camera motion
 are illustrative. The exterior bus and commissioned tether hardware are
 original 3D models. `scripts/render-orbital-hardware.py` renders transparent
 software layers from those same meshes, materials and equipment markings.

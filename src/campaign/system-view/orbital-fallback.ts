@@ -1,4 +1,9 @@
+import {PerspectiveCamera} from 'three';
+import {createTransferCompositor} from './orbital-transfer-software.js';
+import {configureTransferCamera,createOrbitalTransfer} from './orbital-transfer.js';
 import type {OrbitalShot} from './orbital-camera.js';
+import {rotatedViewport} from './rotor-bank.js';
+import {loadPhobosImage,phobosFraming} from './phobos-optics.js';
 
 const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
 const baseLens=Math.tan(54*Math.PI/360);
@@ -14,6 +19,9 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx)throw new Error('Canvas 2D unavailable');
   canvas.style.cssText='display:block;width:100%;height:100%';host.appendChild(canvas);
+  const lens=new PerspectiveCamera(54,1,.045,180);
+  let transfer:ReturnType<typeof createOrbitalTransfer>|undefined;
+  let compositor:ReturnType<typeof createTransferCompositor>|undefined;
   let alive=true, selected='', surface:HTMLImageElement|null=null, hardware:HTMLImageElement|null=null;
   let surfaceLoaded=false, hardwareLoaded=false;
   function release(img:HTMLImageElement|null){
@@ -25,7 +33,6 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
     release(surface);release(hardware);selected=key;surfaceLoaded=false;hardwareLoaded=false;
     host.dataset.surface='loading';
     function load(file:string,principal:boolean){
-      const img=new Image();img.decoding='async';
       function finish(success:boolean){
         if(!alive||selected!==key)return;
         if(principal)surfaceLoaded=success;
@@ -34,12 +41,14 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
         else if(surfaceLoaded&&hardwareLoaded)host.dataset.surface='ready';
         repaint();
       }
+      if(principal&&shot.site==='phobos')return loadPhobosImage(()=>finish(true),()=>finish(false));
+      const img=new Image();img.decoding='async';
       img.onload=()=>finish(true);img.onerror=()=>finish(false);
       img.src='/expeditions/orbit/'+file+'.webp';return img;
     }
     surface=load(shot.site,true);hardware=load(key,false);
   }
-  return {render(shot:OrbitalShot,elapsed:number){
+  return {render(shot:OrbitalShot,elapsed:number,rotorBank=0){
     if(!alive||!host.clientWidth||!host.clientHeight)return;
     const key=shot.site+'-'+(shot.commissioned?'guide':'survey');
     if(key!==selected)select(shot,key);
@@ -50,18 +59,30 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     const zoom=clamp(shot.zoom,.72,2.15),yaw=clamp(shot.yaw,-.55,.55),pitch=clamp(shot.pitch,-.32,.32);
     const focal=h*zoom/(2*baseLens),aimX=focal*Math.tan(yaw),aimY=focal*Math.tan(pitch);
-    ctx.fillStyle='#020306';ctx.fillRect(0,0,w,h);
-    if(surfaceLoaded&&surface){
-      const cover=Math.max(w/surface.naturalWidth,h/surface.naturalHeight);
+    ctx.fillStyle=shot.site==='phobos'?'#000':'#020306';ctx.fillRect(0,0,w,h);
+    if(surfaceLoaded&&surface&&shot.site==='phobos'){
+      const {x,y,diameter}=phobosFraming(w,h,zoom,yaw,pitch,elapsed);
+      ctx.drawImage(surface,x-diameter/2,y-diameter/2,diameter,diameter);
+    }else if(surfaceLoaded&&surface){
+      const gate=rotatedViewport(w,h,rotorBank);
+      const cover=Math.max(gate.width/surface.naturalWidth,gate.height/surface.naturalHeight);
       const scale=cover*Math.max(1,1.09*zoom),sw=surface.naturalWidth*scale,sh=surface.naturalHeight*scale;
       // A local optical shot stays on its photographed region. Separate the
       // ground drift from the foreground so the fixed mount stays in register.
       const driftX=.10*w*Math.sin(elapsed*.018),driftY=.025*h*Math.sin(elapsed*.023);
-      const x=clamp((w-sw)*.48+aimX*.68+driftX,w-sw,0);
-      const y=clamp((h-sh)*.32+aimY*.68+driftY,h-sh,0);
-      ctx.drawImage(surface,x,y,sw,sh);
+      const x=clamp((gate.width-sw)*.48+aimX*.68+driftX,gate.width-sw,0);
+      const y=clamp((gate.height-sh)*.32+aimY*.68+driftY,gate.height-sh,0);
+      ctx.save();
+      ctx.translate(w/2,h/2);ctx.rotate(rotorBank);
+      ctx.drawImage(surface,x-gate.width/2,y-gate.height/2,sw,sh);
+      ctx.restore();
     }
-    if(hardware&&hardware.complete&&hardware.naturalWidth){
+    if(shot.transfer){
+      transfer??=createOrbitalTransfer();
+      compositor??=createTransferCompositor();
+      transfer.update(shot.transfer);configureTransferCamera(lens,shot,w/h);
+      compositor.draw(ctx,transfer.group,lens,w,h);
+    }else if(hardware&&hardware.complete&&hardware.naturalWidth){
       const aspect=w/h,shiftX=Math.min(0,(aspect-1.6)*.82),shiftZ=Math.min(0,(aspect-1.3)*.65);
       const scaledFocal=focal*2.7/(2.7-shiftZ),scale=scaledFocal/rigFocal;
       const width=hardware.naturalWidth*scale,height=hardware.naturalHeight*scale;
@@ -70,5 +91,5 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void){
       const top=Math.max(h-height,h*.5+aimY-rigOrigin.y*scale);
       ctx.drawImage(hardware,left,top,width,height);
     }
-  },dispose(){alive=false;release(surface);release(hardware);canvas.remove();}};
+  },dispose(){alive=false;transfer?.dispose();compositor?.dispose();release(surface);release(hardware);canvas.remove();}};
 }

@@ -1,8 +1,8 @@
 """Rebuild the software camera's optical plates with Pillow and NumPy.
 
-Run from the repository root. Pass --earth-photo and --moon-photo pointing to
-the original JPEGs when working offline. The other plates project the site's
-credited planetary surface maps.
+Run from the repository root. Supply the original Earth, Moon and Phobos JPEGs
+with their --*-photo arguments for an offline build. Mercury and Ceres use
+the site's credited planetary surface maps.
 """
 
 import argparse
@@ -18,6 +18,7 @@ TEXTURES = ROOT / "public/textures"
 OUTPUT = ROOT / "public/expeditions/orbit"
 EARTH_SOURCE = "https://images-assets.nasa.gov/image/iss047e069406/iss047e069406~orig.jpg"
 MOON_SOURCE = "https://images-assets.nasa.gov/image/as16-118-18964/as16-118-18964~orig.jpg"
+PHOBOS_SOURCE = "https://d2pn8kiwq2w21t.cloudfront.net/original_images/jpegPIA10368.jpg"
 SIZE = (3200, 2000)
 
 
@@ -50,6 +51,27 @@ def moon(photo):
         plate.save(OUTPUT / "moon.webp", quality=92, method=6)
 
 
+def phobos(photo):
+    # HiRISE PIA10368. Remove the dark detector footprint in empty sky, then
+    # roll the original to put its sunlit flank on the camera's sunward side.
+    # Preserve the photographed limb, shadows, colour and handedness.
+    with Image.open(photo) as original:
+        rgb = original.convert("RGB")
+        image = np.asarray(rgb, dtype=np.float32)
+        brightness = image.max(axis=2)
+        gate = np.clip((brightness - 12) / 22, 0, 1)
+        rgb = Image.fromarray(np.uint8(image * gate[:, :, None]))
+        rolled = rgb.rotate(155, Image.Resampling.BICUBIC, expand=True)
+        # Use the visible limb for framing, ignoring isolated detector pixels.
+        bbox = rolled.convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
+        square = max(bbox[2] - bbox[0], bbox[3] - bbox[1]) * 1.035
+        cx, cy = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
+        crop = (round(cx-square/2), round(cy-square/2), round(cx+square/2), round(cy+square/2))
+        rolled.crop(crop).resize((2560, 2560), Image.Resampling.LANCZOS).save(
+            OUTPUT / "phobos.webp", quality=91, method=6
+        )
+
+
 def linear(rgb):
     return np.where(rgb < 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
 
@@ -75,14 +97,12 @@ def planet(site, body, radius, distance, lat, lon):
     radial = np.array([np.cos(lat) * np.cos(lon), np.sin(lat), -np.cos(lat) * np.sin(lon)])
     geo = np.stack((east, radial, np.cross(east, radial)))
     dip = np.arccos(radius / distance) + 0.16
-    if site == "phobos":
-        dip = np.deg2rad(73)
     forward = np.array([0, -np.sin(dip), -np.cos(dip)])
     right = np.array([1.0, 0, 0])
     up = np.cross(right, forward)
     roll = -0.14
     right, up = (right * np.cos(roll) + up * np.sin(roll), up * np.cos(roll) - right * np.sin(roll))
-    # Away from Earth there is no blue fringe. Mars has a thin dust-coloured limb.
+    # Airless bodies have a sharp limb.
     sun = np.array([-0.62, 0.68, -0.42])
     sun /= np.linalg.norm(sun)
     sky = np.array([0.00035, 0.0004, 0.00052])
@@ -91,9 +111,6 @@ def planet(site, body, radius, distance, lat, lon):
         rows = np.arange(first, min(h, first + 64))[:, None, None]
         sy = (1 - 2 * (rows + 0.5) / h) * lens
         sx = (2 * (np.arange(w)[None, :, None] + 0.5) / w - 1) * lens * w / h
-        if site == "phobos":
-            sx = sx + 0.14
-            sy = sy - 0.13
         ray = forward + sx * right + sy * up
         ray /= np.linalg.norm(ray, axis=2, keepdims=True)
         along = -ray @ eye
@@ -121,8 +138,6 @@ def planet(site, body, radius, distance, lat, lon):
         disk = 2 * incidence / np.maximum(0.01, incidence + emission)
         factor = 0.055 + 0.96 * (0.58 * disk + 0.42 * incidence)
         radiance = albedo * factor[:, :, None]
-        if site == "phobos":
-            radiance += ((1 - emission) ** 4 * 0.13)[:, :, None] * np.array([0.57, 0.29, 0.12])
         plate[first : first + len(rows)] = encode(np.where(ok[:, :, None], radiance, sky))
     Image.fromarray(plate).save(OUTPUT / (site + ".webp"), quality=92, method=6)
 
@@ -131,13 +146,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--earth-photo", type=Path)
     parser.add_argument("--moon-photo", type=Path)
+    parser.add_argument("--phobos-photo", type=Path)
     args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     earth(args.earth_photo or io.BytesIO(urlopen(EARTH_SOURCE, timeout=60).read()))
     moon(args.moon_photo or io.BytesIO(urlopen(MOON_SOURCE, timeout=60).read()))
+    phobos(args.phobos_photo or io.BytesIO(urlopen(PHOBOS_SOURCE, timeout=60).read()))
     for frame in [
         ("mercury", "mercury", 2439.7, 2760, 7, -41),
         ("ceres", "ceres", 469.7, 565, 4, 80),
-        ("phobos", "mars", 3389.5, 9376, 0, -91),
     ]:
         planet(*frame)

@@ -2,13 +2,14 @@ import EarthDesign from './EarthDesign.js';
 import DepartureCloseup from './DepartureCloseup.js';
 import ServicePreview from './ServicePreview.js';
 import { useEffect, useRef, useState } from 'react';
-import { tetherCapacity, CONTRACT_OFFERS, contractRemaining, contractFlightPlan, dispatchContract, addContractService, addService, EARTH_EQUIPMENT_PER_DAY, type CargoKind, advance, createCampaign, dispatch, exportCampaign, flightPlan, importCampaign, LIMITS, nextEventDay, ROUTES, SITE, SITES, siteLocked, swarmPower, waterRoute, type Campaign as World, type Shipment, type SiteId } from './model.js';
+import { tetherCapacity, CONTRACT_OFFERS, contractRemaining, contractFlightPlan, dispatchContract, addContractService, addService, EARTH_EQUIPMENT_PER_DAY, type CargoKind, createCampaign, dispatch, exportCampaign, flightPlan, importCampaign, LIMITS, nextEventDay, ROUTES, SITE, SITES, siteLocked, swarmPower, waterRoute, type Campaign as World, type Shipment, type SiteId } from './model.js';
 import { deleteSave, listSaves, loadSave, saveCampaign, type SaveSummary } from './storage.js';
 import SolarChapter from './SolarChapter.js';
 import BeltChapter from './BeltChapter.js';
 import DevelopmentChapter from './DevelopmentChapter.js';
 import NetworkMap from './NetworkMap.js';
 import { Milestones, NextMove, Outposts, TrafficBoard } from './Operations.js';
+import {advanceWithOrbitalEvents, manualOrbitalDepartures, type OrbitalEvent} from './orbital-events.js';
 import type { TrafficId } from './traffic.js';
 import './campaign.css';
 
@@ -28,6 +29,7 @@ export default function Campaign() {
   const [playing,setPlaying]=useState(false), [speed,setSpeed]=useState(1), [tracked,setTracked]=useState<TrafficId|null>(null);
   const [departure,setDeparture]=useState<Shipment|'demo'|'moon-demo'|null>(null);
   useEffect(()=>{if(designOpen)setPlaying(false);},[designOpen]);
+  const [cameraEvents,setCameraEvents]=useState<OrbitalEvent[]>([]);
   const [arrivals,setArrivals]=useState<string[]>([]);
   const [contractId,setContractId]=useState<number|null>(null);
   const milestonePanel=useRef<HTMLDetailsElement>(null), savePanel=useRef<HTMLDetailsElement>(null);
@@ -44,14 +46,17 @@ export default function Campaign() {
     try{const committed=await saveCampaign(next,revision.current);revision.current=committed;if(committed!==next.revision)setWorld({...next,revision:committed});setSaveStatus('Saved in this browser');await refresh();}
     catch(e){setPlaying(false);setSaveStatus('Not saved — download a backup');throw e;}
   };
-  const act=(fn:(w:World)=>World, pause=false)=>{
+  const act=(fn:(w:World,emit:(event:OrbitalEvent)=>void)=>World, pause=false)=>{
     // Ordinary operations keep Play active. The busy lock lets their save finish
     // before the next tick; only explicit time steps take over the clock.
     if(pause)setPlaying(false);
     void task(async()=>{
       if(!world)return;
-      const next=fn(world), delivered=next.log.filter(e=>e.day>world.day&&(e.text.includes(' arrived at ')||e.text.includes(' t joined the solar swarm.'))).map(e=>e.text);
+      const events:OrbitalEvent[]=[];
+      const next=fn(world,event=>events.push(event)), delivered=next.log.filter(e=>e.day>world.day&&(e.text.includes(' arrived at ')||e.text.includes(' t joined the solar swarm.'))).map(e=>e.text);
       if(delivered.length)setArrivals(previous=>[...delivered.reverse(),...previous].slice(0,3));
+      events.push(...manualOrbitalDepartures(world,next));
+      if(events.length)setCameraEvents(previous=>events.length>=256?events:[...previous.slice(events.length-256),...events]);
       setWorld(next);await persist(next);
     });
   };
@@ -80,10 +85,10 @@ export default function Campaign() {
   useEffect(()=>{
     if(!playing||!world||busy||designOpen)return;
     if(world.day>=LIMITS.days){setPlaying(false);return;}
-    const timer=window.setTimeout(()=>act(w=>advance(w,Math.min(speed,LIMITS.days-w.day))),1000);
+    const timer=window.setTimeout(()=>act((w,emit)=>advanceWithOrbitalEvents(w,Math.min(speed,LIMITS.days-w.day),emit)),1000);
     return()=>window.clearTimeout(timer);
   },[playing,speed,world,busy,designOpen]);
-  const changeWorld=()=>{setDeparture(null);setContractId(null);setDesignOpen(false);setPlaying(false);setTracked(null);setArrivals([]);setSelected('moon');setFrom('earth');setTo('moon');setKind('materials');setCargo('10');setMode('tug');setIntervalDays('30');};
+  const changeWorld=()=>{setCameraEvents([]);setDeparture(null);setContractId(null);setDesignOpen(false);setPlaying(false);setTracked(null);setArrivals([]);setSelected('moon');setFrom('earth');setTo('moon');setKind('materials');setCargo('10');setMode('tug');setIntervalDays('30');};
   const start=(candidate?:World)=>void task(async()=>{
     changeWorld();const next=candidate || createCampaign(crypto.randomUUID(),name);revision.current=null;setWorld(next);setSelected('moon');
     setFrom('earth');setTo('moon');setMode('tug');setCargo('10');setKind('materials');await persist(next);main.current?.focus();
@@ -99,6 +104,7 @@ export default function Campaign() {
       const next=importCampaign(await file.text(),crypto.randomUUID());changeWorld();revision.current=null;setWorld(next);await persist(next);setNotice('Imported into a new slot. Existing campaigns are unchanged.');
     }finally{if(upload.current)upload.current.value='';}
   });
+  const clockDisabled=!playing&&(busy||!world||world.day>=LIMITS.days||saveStatus.startsWith('Not saved'));
   const latest=slots.find(s=>s.valid), event=world?nextEventDay(world):null;
   const commitment=world?.commerce.contracts.find(c=>c.status==='active'&&CONTRACT_OFFERS.some(o=>o.id===c.offerId&&o.from===from&&o.to===to&&o.kind===kind))??null;
   const matchingOffer=commitment?CONTRACT_OFFERS.find(o=>o.id===commitment.offerId&&o.from===from&&o.to===to&&o.kind===kind):null;
@@ -163,9 +169,9 @@ export default function Campaign() {
     </div></section><NetworkMap world={null} selected={selected} onSelect={setSelected} tracked={null} playing={false}/></>}
     {world&&<>
       <section className="campaign-clock" aria-label="Advance simulation"><div className="clock-readout"><strong data-testid="campaign-day">{day(world.day)}</strong><span><i className={playing?'clock-running':''}/>{playing?'Running':'Paused'} · simulation time</span></div><div className="campaign-time-controls">
-        <button ref={playButton} className="primary" disabled={!playing&&(busy||world.day>=LIMITS.days||saveStatus.startsWith('Not saved'))} aria-label={playing?'Pause simulation':'Play simulation'} aria-keyshortcuts="Space" title={(playing?'Pause':'Play')+' simulation (Space)'} onClick={()=>setPlaying(p=>!p)}><span aria-hidden="true">{playing?'Ⅱ':'▶'}</span> {playing?'Pause':'Play'}<kbd className="clock-shortcut" aria-hidden="true">Space</kbd></button>
+        <button ref={playButton} className="primary" disabled={clockDisabled} aria-label={playing?'Pause simulation':'Play simulation'} aria-keyshortcuts="Space" title={(playing?'Pause':'Play')+' simulation (Space)'} onClick={()=>setPlaying(p=>!p)}><span aria-hidden="true">{playing?'Ⅱ':'▶'}</span> {playing?'Pause':'Play'}<kbd className="clock-shortcut" aria-hidden="true">Space</kbd></button>
         <label className="campaign-speed"><span className="sr-only">Speed</span><select aria-label="Simulation speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}><option value={1}>1 day / sec</option><option value={10}>10 days / sec</option><option value={30}>30 days / sec</option></select></label>
-        <button disabled={busy||world.day+1>LIMITS.days} onClick={()=>act(w=>advance(w,1),true)}>+1 day</button><button disabled={busy||world.day+30>LIMITS.days} onClick={()=>act(w=>advance(w,30),true)}>+30 days</button><button aria-label="Advance to next event" title={event===null?'No future event':day(event)} disabled={busy||event===null} onClick={()=>event!==null&&act(w=>advance(w,Math.max(1e-7,event-w.day)),true)}>Next event →</button></div>
+        <button disabled={busy||world.day+1>LIMITS.days} onClick={()=>act((w,emit)=>advanceWithOrbitalEvents(w,1,emit),true)}>+1 day</button><button disabled={busy||world.day+30>LIMITS.days} onClick={()=>act((w,emit)=>advanceWithOrbitalEvents(w,30,emit),true)}>+30 days</button><button aria-label="Advance to next event" title={event===null?'No future event':day(event)} disabled={busy||event===null} onClick={()=>event!==null&&act((w,emit)=>advanceWithOrbitalEvents(w,Math.max(1e-7,event-w.day),emit),true)}>Next event →</button></div>
       <div className="ops-status" aria-label="Network status"><span><b data-testid="campaign-fuel">{number(world.fuelT)} t</b> support fuel</span><span><b>{number(world.marsOperations)}</b> Mars points</span><span><b>{world.flights.length+world.solar.deployments.length}</b> flights</span><span><b>{world.services.filter(s=>s.enabled).length}</b> active services</span>{world.solar.unlocked&&<span><b>{number(world.solar.deployedT)} t</b> swarm deployed</span>}{world.solar.unlocked&&<span><b>{number(swarmPower(world).returnedGW)} GW</b> to Mercury</span>}</div>
       </section>
       <NextMove world={world} onSelect={focusSite} onMilestones={()=>reveal(milestonePanel.current)} onOutlook={()=>{
@@ -178,7 +184,7 @@ export default function Campaign() {
       <nav className="ops-jump" aria-label="Operations navigation"><a href="#outposts">Outposts</a><a href="#network">Map</a><a href="#traffic">Traffic</a><a href="#contracts">Contracts</a><a href="#dispatch">Send cargo</a></nav>
       <div className="ops-grid">
         <Outposts world={world} busy={busy} selected={selected} onSelect={setSelected} act={act} prepare={prepare} onEarthDesign={()=>setDesignOpen(true)}/>
-        <div className="ops-center"><section id="network" aria-label="Network map"><NetworkMap world={world} selected={selected} onSelect={setSelected} tracked={tracked} onTrack={trackFlight} onWatch={origin=>setDeparture(origin==='moon'?'moon-demo':'demo')} playing={playing} daysPerSecond={speed} route={{from,to}}/></section>
+        <div className="ops-center"><section id="network" aria-label="Network map"><NetworkMap world={world} selected={selected} onSelect={setSelected} tracked={tracked} onTrack={trackFlight} onWatch={origin=>setDeparture(origin==='moon'?'moon-demo':'demo')} playing={playing} daysPerSecond={speed} events={cameraEvents} clockDisabled={clockDisabled} onToggleCampaign={()=>playButton.current?.click()} route={{from,to}}/></section>
           <section className="campaign-dispatch" id="dispatch" aria-labelledby="dispatch-heading"><header className="panel-title"><h2 id="dispatch-heading">Send cargo</h2><span>{SITE[from].name} → {SITE[to].name}</span></header>
         <form onSubmit={e=>{e.preventDefault();act(w=>contractId!==null?dispatchContract(w,contractId,Number(cargo),mode):dispatch(w,from,to,Number(cargo),mode,kind));}}>
           <div className="campaign-fields"><div><label htmlFor="campaign-origin">From</label><select id="campaign-origin" value={from} onChange={e=>chooseFrom(e.target.value as SiteId)}>{SITES.map(s=><option key={s} value={s} disabled={siteLocked(world,s)}>{SITE[s].name}{siteLocked(world,s)?' · Chapter '+(s==='ceres'?'05':'03'):''}</option>)}</select></div><div><label htmlFor="campaign-destination">To</label><select id="campaign-destination" value={to} onChange={e=>chooseTo(e.target.value as SiteId)}>{SITES.filter(s=>connected(from,s)).map(s=><option key={s} value={s} disabled={siteLocked(world,s)}>{SITE[s].name}{siteLocked(world,s)?' · Chapter '+(s==='ceres'?'05':'03'):''}</option>)}</select></div><div><label htmlFor="campaign-kind">Cargo type</label><select id="campaign-kind" value={kind} onChange={e=>{setContractId(null);setKind(e.target.value as CargoKind);}}><option value="materials">Construction material</option><option value="equipment">Equipment</option>{waterRoute(from,to)&&<option value="water">Water</option>}</select></div><div><label htmlFor="campaign-cargo">Cargo (t)</label><input id="campaign-cargo" type="number" min="1" max="30" step="1" required value={cargo} onChange={e=>setCargo(e.target.value)}/></div></div>

@@ -1,15 +1,19 @@
 import * as T from 'three';
 import type {SiteId} from '../model.js';
+import type {Design} from '../../simulation/engine.js';
+import {createRotorBank} from './rotor-bank.js';
+import {configureTransferCamera,createOrbitalTransfer} from './orbital-transfer.js';
+import type {TransferView} from './orbital-transfer-pose.js';
 import {createOrbitalSurface} from './orbital-camera-surface.js';
 import {createOrbitalHardware} from './orbital-hardware.js';
 import {createOrbitalFallback} from './orbital-fallback.js';
 
 export type OrbitalShot={
   site:SiteId;commissioned:boolean;day:number;playing:boolean;rate:number;
-  yaw:number;pitch:number;zoom:number;
+  yaw:number;pitch:number;zoom:number;rotorDesign?:Pick<Design,'tipSpeedKms'|'spanKm'>;transfer?:TransferView|null;
 };
 type Feed={
-  render(shot:OrbitalShot,elapsed:number):void;
+  render(shot:OrbitalShot,elapsed:number,rotorBank:number):void;
   dispose():void;
 };
 
@@ -61,10 +65,13 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
   const hemi=new T.HemisphereLight('#e5edf5','#a2c6e4',.66);
   const sun=new T.DirectionalLight('#fff0da',3.65);
   sun.target.position.set(.66,-.42,-3.3);
-  sun.position.copy(sun.target.position).add(new T.Vector3(-4.4,4.0,2.4));
+  const sunlightOffset=new T.Vector3(-4.4,4,2.4);
+  sun.position.copy(sun.target.position).add(sunlightOffset);
   sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
   Object.assign(sun.shadow.camera,{left:-3.2,right:3.2,top:3.2,bottom:-3.2,near:.1,far:16});
   sun.shadow.normalBias=.002;sun.shadow.bias=-.00015;
+  const transferCamera=new T.PerspectiveCamera(54,1,.045,180);
+  let transfer:ReturnType<typeof createOrbitalTransfer>|undefined;
   const stage=new T.Group();
   scene.add(stage,sun,sun.target,hemi);
   host.appendChild(canvas);
@@ -73,7 +80,7 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
   let disposed=false;
   function onLoss(e:Event){e.preventDefault();if(!disposed)lost();}
   canvas.addEventListener('webglcontextlost',onLoss);
-  return {render(shot,seconds){
+  return {render(shot,seconds,rotorBank){
     const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
     const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(4_000_000/(w*h)));
     const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
@@ -99,12 +106,28 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
     view.rotation.set(T.MathUtils.clamp(shot.pitch,-.32,.32),T.MathUtils.clamp(shot.yaw,-.55,.55),0,'YXZ');
     view.updateMatrixWorld();
     renderer.clear();
-    surface.draw(shot.site,view,seconds);
+    surface.draw(shot.site,view,seconds,rotorBank);
     renderer.clearDepth();
-    renderer.render(scene,view);
+    const showBus=!shot.transfer;
+    if(stage.visible!==showBus){
+      // Recenter only the light's shadow volume. Preserve the solar direction
+      // when the video switches between the service bus and the tether tip.
+      if(showBus)sun.target.position.set(.66,-.42,-3.3);else sun.target.position.set(0,.2,0);
+      sun.position.copy(sun.target.position).add(sunlightOffset);
+    }
+    stage.visible=showBus;
+    if(shot.transfer){
+      if(!transfer){transfer=createOrbitalTransfer();scene.add(transfer.group);}
+      transfer.group.visible=true;transfer.update(shot.transfer);
+      configureTransferCamera(transferCamera,shot,aspect);
+      renderer.shadowMap.needsUpdate=true;
+    }else if(transfer?.group.visible){
+      transfer.group.visible=false;renderer.shadowMap.needsUpdate=true;
+    }
+    renderer.render(scene,shot.transfer?transferCamera:view);
   },dispose(){
     disposed=true;canvas.removeEventListener('webglcontextlost',onLoss);
-    hardware?.dispose();environment?.dispose();sun.shadow.dispose();surface.dispose();
+    transfer?.dispose();hardware?.dispose();environment?.dispose();sun.shadow.dispose();surface.dispose();
     renderer.dispose();if(!context.isContextLost())renderer.forceContextLoss();canvas.remove();
   }};
 }
@@ -114,6 +137,7 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
 export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,clock={seconds:0}){
   let active=true,visible=true,pending=0,previous:number|null=null,feed:Feed;
   let site:SiteId|undefined;
+  const bank=createRotorBank();
   function schedule(){if(active&&visible&&!document.hidden&&!pending)pending=requestAnimationFrame(frame);}
   function frame(now:number){
     pending=0;
@@ -125,10 +149,11 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,clock=
     }
     if(moving&&previous!==null)clock.seconds+=Math.max(0,Math.min(.25,(now-previous)/1000));
     previous=moving?now:null;
-    try{feed.render(current,clock.seconds);}
+    const rotorBank=bank(current,clock.seconds);
+    try{feed.render(current,clock.seconds,rotorBank);}
     catch(e){
       if(host.dataset.renderer!=='webgl')throw e;
-      software();feed.render(current,clock.seconds);
+      software();feed.render(current,clock.seconds,rotorBank);
     }
     if(moving)schedule();
   }
