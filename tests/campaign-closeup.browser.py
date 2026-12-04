@@ -311,7 +311,14 @@ def main():
             dialog = camera.get_by_role('dialog', name='Expanded orbital camera', exact=True)
             earth = surface(dialog, 'Earth', graphics)
             canvas = earth.locator('canvas')
-            camera.wait_for_load_state('networkidle')
+            # The dialog can reach fullscreen one frame before the camera
+            # allocates its new drawing buffer, including on an idle network.
+            camera.wait_for_function("""canvas =>
+                Math.abs(canvas.clientWidth - innerWidth) <= 1 &&
+                Math.abs(canvas.clientHeight - innerHeight) <= 1 &&
+                canvas.width >= .95 * canvas.clientWidth &&
+                canvas.height >= .95 * canvas.clientHeight
+            """, arg=canvas.element_handle(), timeout=5000)
             size = canvas.evaluate('e => ({w:e.width,h:e.height,displayW:e.clientWidth,displayH:e.clientHeight})')
             assert size['w'] >= .95 * size['displayW'] and size['h'] >= .95 * size['displayH'], size
             assert abs(size['displayW'] - width) <= 1 and abs(size['displayH'] - height) <= 1, size
