@@ -7,6 +7,7 @@ import type {OrbitalEvent} from './orbital-events.js';
 import { trafficItems, type TrafficId, type TrafficItem } from './traffic.js';
 
 const noEvents:readonly OrbitalEvent[]=[];
+const ExampleShipment=lazy(()=>import('./system-view/ExampleShipment.js'));
 const SystemView=lazy(()=>import('./system-view/SystemView.js'));
 
 const loadOrbitalView=()=>import('./system-view/OrbitalView.js');
@@ -50,11 +51,12 @@ function OrbitalTether({site,cx,cy,radius,seconds,phase,commissioned=true,loadIm
     </g></g>
   </g>;
 }
-export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWatch,playing,daysPerSecond=1,events=noEvents,clockDisabled=false,onToggleCampaign,onWatchPickup,pickupDisabled,route,resumeName,onResume}:{world:Campaign|null;selected:SiteId;onSelect:(id:SiteId)=>void;tracked:TrafficId|null;onTrack?:(id:TrafficId|null)=>void;onWatch?:(origin:'earth'|'moon')=>void;playing:boolean;daysPerSecond?:number;events?:readonly OrbitalEvent[];clockDisabled?:boolean;onToggleCampaign?:()=>void;onWatchPickup?:(target:OrbitalEvent)=>Promise<OrbitalEvent|null>;pickupDisabled?:boolean;resumeName?:string;onResume?:()=>void;route?:{from:SiteId;to:SiteId}}) {
+export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onChooseFlight,onWatch,playing,daysPerSecond=1,events=noEvents,clockDisabled=false,onToggleCampaign,onWatchPickup,pickupDisabled,route,resumeName,onResume}:{world:Campaign|null;selected:SiteId;onSelect:(id:SiteId)=>void;tracked:TrafficId|null;onTrack?:(id:TrafficId|null)=>void;onChooseFlight?:(id:TrafficId|null)=>void;onWatch?:(origin:'earth'|'moon')=>void;playing:boolean;daysPerSecond?:number;events?:readonly OrbitalEvent[];clockDisabled?:boolean;onToggleCampaign?:()=>void;onWatchPickup?:(target:OrbitalEvent)=>Promise<OrbitalEvent|null>;pickupDisabled?:boolean;resumeName?:string;onResume?:()=>void;route?:{from:SiteId;to:SiteId}}) {
   const visual=useRef<HTMLDivElement>(null),[previewVisible,setPreviewVisible]=useState(false);
   const [view,setView]=useState<View>('map'),[viewReady,setViewReady]=useState(false);
   const [cameraSite,setCameraSite]=useState<SiteId>('earth');
   const [arrivalShot,setArrivalShot]=useState<ArrivalShot>();
+  const [chase,setChase]=useState<{flight:TrafficItem;expanded:boolean}>(),[exampleFlight,setExampleFlight]=useState<{expanded:boolean}|null>(null);
   useEffect(()=>{
     const params=new URLSearchParams(location.search);
     const requested=params.get('view'),site=params.get('site') as SiteId;
@@ -65,7 +67,7 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
     setViewReady(true);
   },[]);
   const changeView=(next:View,site:SiteId=cameraSite,arrival?:ArrivalShot)=>{
-    setArrivalShot(arrival);setView(next);setCameraSite(site);
+    setExampleFlight(null);setChase(undefined);setArrivalShot(arrival);setView(next);setCameraSite(site);
     try{sessionStorage.setItem('expeditions-map-view',next);}catch{}
     const url=new URL(location.href);
     url.searchParams.set('view',next);
@@ -106,6 +108,13 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
   const shells=[0,1,...(swarmMass>=2000?[2]:[]),...(swarmMass>=10000?[3]:[]),...(swarmMass>=50000?[4]:[])];
   const visibleSites=SITES.filter(id=>id!=='ceres'||world?.solar.powerLink);
   const traffic=useMemo(()=>world?trafficItems(world):[],[world]),followed=traffic.find(f=>f.id===tracked),power=world?swarmPower(world):null;
+  const cameraSites=world?visibleSites:[...SITES];
+  const chooseFlight=onChooseFlight??onTrack;
+  function followPayload(id:TrafficId,expanded=false){
+    const flight=traffic.find(f=>f.id===id);
+    if(!flight)return;
+    chooseFlight?.(id);changeView('3d');setChase({flight,expanded});
+  }
   const destination=followed&&(followed.to==='swarm'?SWARM:POINTS[followed.to]);
   const trafficLayer=useMapTrafficPlayback(view==='map',{
     id:world?.id??null,day:world?.day??0,playing,rate:daysPerSecond,traffic
@@ -114,17 +123,20 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
   const trackedArrival=complete?events.find(e=>e.phase==='arrival'&&e.flight.id===tracked):undefined;
   const detail=followed?`${followed.label} · ${followed.mass} t ${followed.cargo.toLowerCase()}${followed.customer?' · customer freight':''} · Day ${number(followed.arrival)}`:trackedArrival?`${trackedArrival.flight.label} · ${number(trackedArrival.flight.mass)} t ${trackedArrival.flight.cargo.toLowerCase()} delivered to ${trackedArrival.flight.toName} · Day ${number(trackedArrival.day)}`:complete?(tracked.startsWith('mirror-')?'Mirrors are now part of the solar swarm.':'Cargo has reached its destination.'):route?'Planned corridor · prepare a shipment below':'Select an outpost to explore';
   return <div id={!world?'network':undefined} className={'network-map'+(playing?' running':'')+(followed?' following':'')}>
-    <div className="map-heading"><div><p className="campaign-eyebrow">TRANSPORT NETWORK</p><h2>{world?.belt.unlocked?'Inner system & belt':'The inner system'}</h2></div><div className="map-readouts">{world?.solar.unlocked&&power&&<a className="map-power-readout" href="#swarm-power" aria-label={world.solar.powerLink?`${number(power.returnedGW)} GW returned to Mercury, ${number(power.multiplier)} times production capacity. View power loop.`:'Connect swarm power to Mercury'}><span>POWER TO MERCURY</span><strong data-testid="map-power">{number(power.returnedGW)} <small>GW</small></strong><span>{world.solar.powerLink?number(power.multiplier)+'× capacity':'Connect power'} <b>↗</b></span></a>}<span className="map-live"><i/>{!world&&view==='orbital'&&cameraSite==='earth'?'EXAMPLE PASS':playing?'LIVE':'STANDBY'}</span></div></div>
+    <div className="map-heading"><div><p className="campaign-eyebrow">TRANSPORT NETWORK</p><h2>{world?.belt.unlocked?'Inner system & belt':'The inner system'}</h2></div><div className="map-readouts">{world?.solar.unlocked&&power&&<a className="map-power-readout" href="#swarm-power" aria-label={world.solar.powerLink?`${number(power.returnedGW)} GW returned to Mercury, ${number(power.multiplier)} times production capacity. View power loop.`:'Connect swarm power to Mercury'}><span>POWER TO MERCURY</span><strong data-testid="map-power">{number(power.returnedGW)} <small>GW</small></strong><span>{world.solar.powerLink?number(power.multiplier)+'× capacity':'Connect power'} <b>↗</b></span></a>}<span className="map-live"><i/>{exampleFlight?'EXAMPLE FLIGHT':!world&&view==='orbital'?'EXAMPLE PASS':playing?'LIVE':'STANDBY'}</span></div></div>
     <div className="map-view-switch" role="group" aria-label="Network display">
-      <button disabled={!viewReady} aria-pressed={view==='map'} onClick={()=>changeView('map')}>Route map</button>
-      <button disabled={!viewReady} aria-pressed={view==='3d'} onClick={()=>changeView('3d')}>3D system</button>
-      <button disabled={!viewReady} aria-pressed={view==='orbital'} onClick={()=>changeView('orbital')}>Orbital camera</button>
+      <button disabled={!viewReady} aria-pressed={!exampleFlight&&view==='map'} onClick={()=>changeView('map')}>Route map</button>
+      <button disabled={!viewReady} aria-pressed={!exampleFlight&&view==='3d'} onClick={()=>changeView('3d')}>3D system</button>
+      <button disabled={!viewReady} aria-pressed={!exampleFlight&&view==='orbital'} onClick={()=>changeView('orbital')}>Orbital camera</button>
     </div>
     {world&&onWatch&&<div className="map-actions"><a className="map-capture-link" href="/lab/campaign/capture/">Fly Capture station ↗</a><button type="button" onClick={()=>onWatch('earth')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Earth launch</button><button type="button" onClick={()=>onWatch('moon')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Moon launch</button></div>}
-     {view==='orbital'?<Suspense fallback={<p className="system-loading" role="status">Opening orbital camera…</p>}>
-      <OrbitalView key={world?.id??'preview'} world={world} site={visibleSites.includes(cameraSite)?cameraSite:'earth'} sites={visibleSites} resumeName={resumeName} onResume={onResume} playing={playing} rate={daysPerSecond} events={events} traffic={traffic} trackedArrival={activeShot?.event} replayTrackedArrival={activeShot?.replay} startExpanded={activeShot?.expanded} onWatchPickup={onWatchPickup} pickupDisabled={pickupDisabled} clockDisabled={clockDisabled} onToggleCampaign={onToggleCampaign}
+    {!world&&!exampleFlight&&view==='map'&&<div className="map-actions example-route"><button type="button" onClick={()=>setExampleFlight({expanded:false})}>Follow example payload</button><small>Earth → Phobos · 3 t equipment</small></div>}
+    {!world&&exampleFlight?<Suspense fallback={<p className="system-loading" role="status">Opening payload camera…</p>}>
+      <ExampleShipment startExpanded={exampleFlight.expanded} onExit={()=>setExampleFlight(null)} onSite={site=>changeView('orbital',site)}/>
+    </Suspense>:view==='orbital'?<Suspense fallback={<p className="system-loading" role="status">Opening orbital camera…</p>}>
+      <OrbitalView key={world?.id??'preview'} world={world} site={cameraSites.includes(cameraSite)?cameraSite:'earth'} sites={cameraSites} onFollowPayload={followPayload} onFollowExample={expanded=>setExampleFlight({expanded})} resumeName={resumeName} onResume={onResume} playing={playing} rate={daysPerSecond} events={events} traffic={traffic} trackedArrival={activeShot?.event} replayTrackedArrival={activeShot?.replay} startExpanded={activeShot?.expanded} onWatchPickup={onWatchPickup} pickupDisabled={pickupDisabled} clockDisabled={clockDisabled} onToggleCampaign={onToggleCampaign}
         onSite={site=>{changeView('orbital',site);onSelect(site);}} onSystem={()=>changeView('3d')}/>
-    </Suspense>:view==='3d'?<Suspense fallback={<p className="system-loading" role="status">Opening 3D system…</p>}><SystemView key={world?.id??'preview'} world={world} selected={selected} onSelect={onSelect} traffic={traffic} tracked={tracked} arrival={trackedArrival} onArrival={receiveTrackedFlight} onTrack={onTrack} route={route} playing={playing} daysPerSecond={daysPerSecond} onOrbital={site=>changeView('orbital',site)} onChart={()=>changeView('map')}/></Suspense>:<div ref={visual} className="map-visual">
+    </Suspense>:view==='3d'?<Suspense fallback={<p className="system-loading" role="status">Opening 3D system…</p>}><SystemView key={world?.id??'preview'} world={world} selected={selected} onSelect={onSelect} traffic={traffic} tracked={tracked} arrival={trackedArrival} onArrival={receiveTrackedFlight} onTrack={chooseFlight} startExpanded={chase?.expanded} initialFlight={chase?.flight} onFollowExample={expanded=>setExampleFlight({expanded})} onToggleCampaign={onToggleCampaign} clockDisabled={clockDisabled} route={route} playing={playing} daysPerSecond={daysPerSecond} onOrbital={site=>changeView('orbital',site)} onChart={()=>changeView('map')}/></Suspense>:<div ref={visual} className="map-visual">
     <svg key={world?.id??'preview'} viewBox="0 0 1000 550" role="group" aria-label="Transport network connecting Earth, the Moon and Phobos, with Mercury available through the solar swarm expedition and Ceres through Phobos. Orbital motion is illustrative and follows Play and Pause.">
       <defs>
         <radialGradient id="map-sun" cx="40%" cy="35%"><stop stopColor="#fff6d8"/><stop offset=".6" stopColor="#efc38e"/><stop offset="1" stopColor="#c77b47"/></radialGradient>
@@ -169,13 +181,14 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onWa
       </g>)}
     </svg>
     </div>}
-    {(view!=='orbital'||world)&&<div className={'map-inspector'+(tracked?' tracking':'')} id="flight-inspector" role="region" aria-label={tracked?'Tracked flight':'Planned route'} tabIndex={-1}>
+    {!exampleFlight&&(view!=='orbital'||world)&&<div className={'map-inspector'+(tracked?' tracking':'')} id="flight-inspector" role="region" aria-label={tracked?'Tracked flight':'Planned route'} tabIndex={-1}>
       <div className="map-inspector-detail"><b>{followed?<>{followed.fromName} <span>→</span> {followed.toName}</>:complete?(tracked.startsWith('mirror-')?'Deployment complete':'Delivery complete'):route?<>{SITE[route.from].name} <span>→</span> {SITE[route.to].name}</>:'Your transport network'}</b><p title={detail}>{detail}</p></div>
       {followed&&world&&<div className="map-eta"><strong>{number(followed.arrival-world.day)}<small> d</small></strong><span>TO ARRIVAL</span></div>}
+      {view==='map'&&traffic.length>0&&<button className="map-chase" type="button" onClick={()=>followPayload((followed??traffic[0]).id)}>Follow {(followed??traffic[0]).label}</button>}
       {trackedArrival&&view!=='orbital'&&<button type="button" onClick={()=>receiveTrackedFlight(trackedArrival,false,true)}>Replay arrival</button>}
       {tracked&&<button className="map-stop-tracking" aria-label="Stop tracking" title="Stop tracking" onClick={()=>onTrack?.(null)}>×</button>}
     </div>}
-    {view!=='orbital'&&<div className="map-key"  aria-label="Map legend"><span><i className="cargo-swatch materials"/>Materials</span><span><i className="cargo-swatch equipment"/>Equipment</span><span><i className="cargo-swatch mirrors"/>Mirrors</span>{world?.belt.unlocked&&<span><i className="cargo-swatch water"/>Water</span>}<span>Illustrative · not to scale</span></div>}
+    {!exampleFlight&&view!=='orbital'&&<div className="map-key"  aria-label="Map legend"><span><i className="cargo-swatch materials"/>Materials</span><span><i className="cargo-swatch equipment"/>Equipment</span><span><i className="cargo-swatch mirrors"/>Mirrors</span>{world?.belt.unlocked&&<span><i className="cargo-swatch water"/>Water</span>}<span>Illustrative · not to scale</span></div>}
   </div>;
 }
 

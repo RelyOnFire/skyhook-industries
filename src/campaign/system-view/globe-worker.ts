@@ -8,7 +8,7 @@ type Pixels = {
 };
 const maps = new Map<string, Promise<Pixels>>();
 // Earth's network track and the onboard camera share the Blue Marble prime meridian.
-const longitude: Record<Body, number> = { earth: 0, moon: .02, mars: .33, phobos: .12, mercury: .20, ceres: .29, sun: 0 };
+const longitude: Record<Body, number> = { earth: 0, moon: 0, mars: .33, phobos: .12, mercury: 0, ceres: 0, sun: 0 };
 
 function load(id: string) {
   let pending = maps.get(id);

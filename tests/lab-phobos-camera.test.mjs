@@ -36,3 +36,24 @@ test('outer-terminal Mars and Phobos have their apparent angular sizes from the 
   assert.ok(Math.abs(Math.atan(geometry.marsDiameter/(2*focal))-Math.asin(MARS.radius/(PHOBOS.separation+range)))<1e-12);
   assert.ok(geometry.diameter<9&&geometry.marsDiameter>500);
 });
+
+test('the Phobos example captures at the outward terminal and releases from the Mars-facing berth',async()=>{
+  const {phobosExample,PHOBOS_EXAMPLE_DURATION,emptyPhobosBerth,MARSWARD_CLEARANCE_KM}=await import('../.lab-test/campaign/system-view/phobos-optics.js');
+  const inwardReachKm=(PHOBOS.separation-PHOBOS.radius-MARS.radius)/1000-MARSWARD_CLEARANCE_KM;
+  assert.ok(Math.abs(inwardReachKm-5824.42)<1e-9);
+  const approach=phobosExample(0),secured=phobosExample(9),profile=phobosExample(11),loaded=phobosExample(15);
+  assert.deepEqual([approach.station,approach.transfer.direction,approach.transfer.progress],['terminal','arrival',0]);
+  assert.match(secured.label,/Cargo secured/);
+  assert.equal(profile.station,'anchor');assert.equal(profile.transfer,null);
+  assert.equal(loaded.station,'marsward');assert.equal(loaded.transfer.direction,'departure');
+  const end=phobosExample(PHOBOS_EXAMPLE_DURATION);
+  assert.match(end.label,/Payload released/);
+  assert.deepEqual(end,phobosExample(100));
+  const observing={site:'phobos',commissioned:true,phobosStation:'marsward'};
+  assert.equal(phobosView(observing),'marsward');assert.ok(emptyPhobosBerth(observing));
+  assert.equal(emptyPhobosBerth({...observing,transfer:approach.transfer}),null);
+  assert.equal(phobosView({...observing,transfer:approach.transfer}),'terminal');
+  assert.equal(phobosView({...observing,example:'handling',transfer:loaded.transfer}),'marsward');
+  assert.equal(emptyPhobosBerth({...observing,site:'mars'}),null);
+  assert.equal(emptyPhobosBerth({...observing,commissioned:false}),null);
+});

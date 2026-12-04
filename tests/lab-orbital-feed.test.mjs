@@ -82,6 +82,18 @@ test('a tracked delivery retains its final pose until the next local operation',
   assert.equal(director.progress(30000),0);
 });
 
+test('returning to a Phobos station after receipt keeps the next real handoff available',()=>{
+  const director=new OrbitalFeedDirector();
+  const receipt=event(7,'phobos','arrival'),next=event(8,'phobos');
+  director.observe('one',[receipt],'phobos',false,0);
+  director.setPlaying(true,0);
+  director.focus(receipt,'live',0);
+  director.returnToMount(TRANSFER_SHOT_MS);
+  assert.equal(director.snapshot(TRANSFER_SHOT_MS).event,null);
+  director.observe('one',[receipt,next],'phobos',false,TRANSFER_SHOT_MS+1);
+  assert.equal(director.snapshot(TRANSFER_SHOT_MS+1).event,next);
+});
+
 test('tug and mirror phases never show a simulated tether grapple',()=>{
   const director=new OrbitalFeedDirector(),cargo=event(1);
   const tug={...cargo,flight:{...cargo.flight,mode:'tug'}};

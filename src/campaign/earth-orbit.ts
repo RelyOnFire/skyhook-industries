@@ -19,7 +19,11 @@ export const launchCameraDesign:CameraDesign = {
 // At the northern turning point the velocity is due east. Earth's rotation
 // changes the subpoint longitude, while the orbital plane stays inertially fixed.
 export function earthOrbitAxes(argument:number, seconds = 0, inclination:number = LAUNCH_GEOGRAPHY.latitude) {
-  const phi = inclination * radians, lon = LAUNCH_GEOGRAPHY.longitude * radians - siderealRate * seconds;
+  return progradeOrbitAxes(argument,inclination,LAUNCH_GEOGRAPHY.longitude*radians-siderealRate*seconds);
+}
+
+export function progradeOrbitAxes(argument:number,inclinationDegrees:number,lon:number) {
+  const phi=inclinationDegrees*radians;
   const cl = Math.cos(lon), sl = Math.sin(lon), cp = Math.cos(phi), sp = Math.sin(phi);
   const crest:Vec = [cp*cl, sp, -cp*sl], east:Vec = [-sl, 0, -cl];
   const normal:Vec = [-sp*cl, cp, sp*sl];
@@ -30,9 +34,16 @@ export function earthOrbitAxes(argument:number, seconds = 0, inclination:number 
 export function earthTipFrame(seconds:number, relativePhase:number, design:CameraDesign = DEFAULT, atHub = false) {
   const altitude = design.altitudeKm ?? DEFAULT.altitudeKm;
   const axes = earthOrbitAxes(seconds * earthOrbitRate(altitude), seconds, earthInclination(design));
+  // Approximate subsolar point of the Atlantic observation on 10 September 2026.
+  return tipFrame(axes,earthRadiusKm,altitude,design.spanKm/2,relativePhase,atHub,
+    -83.2*radians-siderealRate*seconds,5.2*radians);
+}
+
+export function tipFrame(axes:ReturnType<typeof progradeOrbitAxes>,bodyRadius:number,altitude:number,
+  armKm:number,relativePhase:number,atHub:boolean,sunLon:number,sunLat:number) {
   const arm = plus(times(axes.radial,Math.cos(relativePhase)),times(axes.forward,Math.sin(relativePhase)));
-  const hub = times(axes.radial,earthRadiusKm + altitude);
-  const offset = times(arm,design.spanKm / 2);
+  const hub = times(axes.radial,bodyRadius + altitude);
+  const offset = times(arm,armKm);
   const tip = minus(hub, offset), opposite = plus(hub, offset);
   const eye = atHub ? hub : tip, up = unit(eye);
   const right = times(axes.normal, -1);
@@ -42,13 +53,10 @@ export function earthTipFrame(seconds:number, relativePhase:number, design:Camer
   const armPitch = Math.atan2(dot(arm,forward),dot(arm,up));
   const radius = magnitude(eye);
   const latitude = Math.asin(up[1]) / radians, longitude = Math.atan2(-up[2],up[0]) / radians;
-  // Approximate subsolar point of the 10 September 2026 17:30 UTC Atlantic
-  // observation. The Sun stays inertially fixed during the illustrated pass.
-  const sunLon = (-83.2 * radians) - siderealRate*seconds, sunLat = 5.2*radians;
   const sun:Vec = [Math.cos(sunLat)*Math.cos(sunLon),Math.sin(sunLat),-Math.cos(sunLat)*Math.sin(sunLon)];
   const aft = times(forward,-1);
-  return {hub,tip,opposite,up,right,aft,latitude,longitude,height:radius / earthRadiusKm,
-    altitude:radius-earthRadiusKm,armPitch,sun:[dot(sun,right),dot(sun,up),dot(sun,aft)] as Vec};
+  return {hub,tip,opposite,up,right,aft,latitude,longitude,height:radius / bodyRadius,
+    altitude:radius-bodyRadius,armPitch,sun:[dot(sun,right),dot(sun,up),dot(sun,aft)] as Vec};
 }
 export type EarthFrame = ReturnType<typeof earthTipFrame>;
 

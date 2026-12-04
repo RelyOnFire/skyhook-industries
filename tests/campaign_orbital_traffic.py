@@ -1,6 +1,7 @@
 """Browser checks for the campaign-connected onboard cameras."""
 import base64
 import re
+from campaign_camera_switching import choose_camera_option
 from playwright.sync_api import expect
 
 
@@ -50,6 +51,33 @@ def backdrop_motion(page, first, last):
     }""", [base64.b64encode(frame).decode('ascii') for frame in (first,last)])
 
 
+def camera_frame(canvas, path=None):
+    # Locator screenshots still include overlaid page elements. On a narrow
+    # phone the sticky clock can cover the entire terrain sampling region.
+    return canvas.screenshot(path=path,style='.campaign-clock, .orbital-slate, .orbital-arm-scale {visibility:hidden!important}')
+
+
+def exterior_terrain(page, frame, crop=(.035,.12,.54,.76)):
+    # Sample the free side of the tip camera, away from the latched bus.
+    # This rejects a blank sky (or a static piece of hardware) at mount time.
+    return page.evaluate("""async ({data,crop:[x,y,w,h]}) => {
+        const image=new Image(); image.src='data:image/png;base64,'+data; await image.decode();
+        const canvas=document.createElement('canvas');canvas.width=80;canvas.height=72;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(image,image.width*x,image.height*y,image.width*w,image.height*h,0,0,80,72);
+        const pixels=ctx.getImageData(0,0,80,72).data;
+        const tones=[]; let red=0,green=0;
+        for(let i=0;i<pixels.length;i+=4) {
+            tones.push((pixels[i]+pixels[i+1]+pixels[i+2])/3);
+            red+=pixels[i]; green+=pixels[i+1];
+        }
+        tones.sort((a,b)=>a-b);
+        return {illuminated:tones.filter(light=>light>17).length/tones.length,
+                contrast:tones[Math.floor(tones.length*.9)]-tones[Math.floor(tones.length*.1)],
+                red:red/tones.length,green:green/tones.length};
+    }""", {'data':base64.b64encode(frame).decode('ascii'),'crop':crop})
+
+
 def compare_held_frames(page, hardware, software):
     # A lit neutral equipment crate occupies the lower central field at contact.
     # Check its photographed footprint after renderer loss. Different shading is
@@ -93,7 +121,7 @@ def verify_live_traffic(browser, import_world, records, out, report):
     page.clock.install(time='2026-01-01T00:00:00Z')
     page.on('pageerror', lambda error: report['errors'].append(str(error)))
     camera_tab = page.get_by_role('button', name='Orbital camera', exact=True)
-    target = page.get_by_label('3D camera target', exact=True)
+    target = page.get_by_role('button', name='3D camera target', exact=True)
     feed = page.get_by_role('region', name='Orbital traffic', exact=True)
 
     def has(pattern, timeout=10000):
@@ -101,7 +129,7 @@ def verify_live_traffic(browser, import_world, records, out, report):
 
     def open_site(site, expanded=True):
         camera_tab.click()
-        target.select_option(site)
+        choose_camera_option(target, site)
         if expanded:
             page.get_by_role('button', name='Expand', exact=True).click()
         expect(feed).to_be_visible()
@@ -177,7 +205,7 @@ def verify_live_traffic(browser, import_world, records, out, report):
         # Subsequent virtual time controls when its two optical shots are drawn.
         page.clock.fast_forward(1010)
         page.clock.run_for(32)
-        expect(target).to_have_value('moon', timeout=15000)
+        expect(target).to_have_attribute('data-value', 'moon', timeout=15000)
         has(r'flight\s*#?1\b')
         has(r'6\s*t\s+(?:of\s+)?construction material')
         has(r'Moon\s*→\s*Earth')
@@ -188,7 +216,7 @@ def verify_live_traffic(browser, import_world, records, out, report):
         page.screenshot(path=str(out / 'live-service-departure.png'))
         page.clock.fast_forward(3300)
         page.clock.run_for(32)
-        expect(target).to_have_value('earth', timeout=15000)
+        expect(target).to_have_attribute('data-value', 'earth', timeout=15000)
         has(r'arriv|capture|receiv')
         has(r'flight\s*#?1\b')
         camera_action('Pause campaign')
@@ -239,7 +267,7 @@ def verify_pickup_and_tracking(browser, import_world, records, out, report):
     page.on('pageerror', lambda error: report['errors'].append(str(error)))
     def button(name):
         return page.get_by_role('button', name=name, exact=True)
-    target = page.get_by_label('3D camera target', exact=True)
+    target = page.get_by_role('button', name='3D camera target', exact=True)
     traffic = page.get_by_role('region', name='Orbital traffic', exact=True)
     try:
         # Camera-only playback must make a real future pickup discoverable and
@@ -247,7 +275,7 @@ def verify_pickup_and_tracking(browser, import_world, records, out, report):
         import_world(page, 'earthPickup')
         first = records(page)[0]
         button('Orbital camera').click()
-        target.select_option('earth')
+        choose_camera_option(target, 'earth')
         button('Play camera').click()
         expect(traffic).to_contain_text(re.compile(r'paused', re.I))
         pickup = page.get_by_label('Local tether pickups', exact=True)
@@ -269,6 +297,10 @@ def verify_pickup_and_tracking(browser, import_world, records, out, report):
         expect(traffic).to_contain_text('Carrying payload')
         page.clock.resume()
 
+        button('Follow Flight 1').click()
+        expect(target).to_have_attribute('data-value', 'cargo-1')
+        expect(page.locator('.system-instruments')).to_contain_text('7 t')
+
         # Follow flight 1, with a second Phobos arrival at the identical instant.
         # Both leave the manifest in one engine step; retaining the last arrival
         # at the site would display flight 2 (a tug) and lose the grapple shot.
@@ -277,8 +309,12 @@ def verify_pickup_and_tracking(browser, import_world, records, out, report):
         flights = pending['state']['flights']
         assert len(flights) == 2 and flights[0]['arrival'] == flights[1]['arrival']
         assert [f['mode'] for f in flights] == ['tether', 'tug']
-        button('3D system').click()
-        target.select_option('cargo-1')
+        button('Route map').click()
+        page.locator('#flight-inspector').get_by_role('button',name='Follow Flight 1',exact=True).click()
+        expect(target).to_have_attribute('data-value', 'cargo-1')
+        button('Orbital camera').click()
+        choose_camera_option(target, 'cargo-1')
+        expect(button('3D system')).to_have_attribute('aria-pressed', 'true')
         expect(page.locator('.system-instruments')).to_contain_text('3 t')
         page.clock.pause_at('2026-01-01T02:00:00Z')
         button('Play simulation').click()
@@ -287,7 +323,7 @@ def verify_pickup_and_tracking(browser, import_world, records, out, report):
         page.clock.run_for(32)
         dialog = page.get_by_role('dialog', name='Expanded orbital camera', exact=True)
         expect(dialog).to_be_visible()
-        expect(target).to_have_value('phobos')
+        expect(target).to_have_attribute('data-value', 'phobos')
         expect(traffic).to_contain_text(re.compile(r'Flight 1.*3 t equipment', re.I))
         expect(traffic).to_contain_text('Arrival at Phobos')
         # The shot stays at the terminal after it reaches the final phase.

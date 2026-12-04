@@ -3,18 +3,21 @@ import type {SiteId} from '../model.js';
 import {earthTipFrame, launchCameraDesign, type EarthFrame, type CameraDesign} from '../earth-orbit.js';
 import {createEarthTrack} from './earth-track.js';
 import {createEarthOptics} from './earth-optics.js';
-import {earthExample} from './earth-example.js';
+import {exampleDuration} from './earth-example.js';
+import {rotorExample} from './rotor-example.js';
+import {airlessTipFrame} from '../airless-orbit.js';
+import {createCameraFrameQueue} from './camera-frame-queue.js';
 import {boresightElevation,createRotorBank,DEFAULT_ROTOR_TIME_SCALE,opticalFrames} from './rotor-bank.js';
 import {configureTransferCamera,createOrbitalTransfer} from './orbital-transfer.js';
 import type {TransferView} from './orbital-transfer-pose.js';
-import {phobosView} from './phobos-optics.js';
+import {phobosView,phobosExample,emptyPhobosBerth,PHOBOS_EXAMPLE_DURATION,type PhobosStation} from './phobos-optics.js';
 import {createOrbitalSurface} from './orbital-camera-surface.js';
 import {createOrbitalHardware} from './orbital-hardware.js';
 import {createOrbitalFallback} from './orbital-fallback.js';
 
 export type OrbitalShot={
   site:SiteId;commissioned:boolean;day:number;playing:boolean;rate:number;
-  yaw:number;pitch:number;zoom:number;rotorTimeScale?:number;rotorDesign?:CameraDesign;example?:'handling'|'exterior';transfer?:TransferView|null;
+  yaw:number;pitch:number;zoom:number;preview?:boolean;phobosStation?:PhobosStation;rotorTimeScale?:number;rotorDesign?:CameraDesign;example?:'handling'|'exterior';transfer?:TransferView|null;
 };
 type Feed={
   render(shot:OrbitalShot,elapsed:number,rotorBank:number,earth?:EarthFrame,basis?:T.Matrix4):void;
@@ -43,15 +46,15 @@ function orbitalReflections(renderer:T.WebGLRenderer){
   try{return pmrem.fromEquirectangular(sky);}finally{sky.dispose();pmrem.dispose();}
 }
 
-function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null{
+function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|'cpu-adapter'|null{
   const canvas=document.createElement('canvas');
-  const context=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+  const context=canvas.getContext('webgl2',{alpha:false,antialias:true,failIfMajorPerformanceCaveat:true,powerPreference:'default'});
   if(!context)return null;
   // Some devices provide WebGL through a CPU rasterizer. Drawing a full HD
   // planetary shader there stalls presentation even when rAF keeps firing.
   const device=context.getExtension('WEBGL_debug_renderer_info');
   if(device&&/swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(String(context.getParameter(device.UNMASKED_RENDERER_WEBGL)))){
-    context.getExtension('WEBGL_lose_context')?.loseContext();return null;
+    context.getExtension('WEBGL_lose_context')?.loseContext();return 'cpu-adapter';
   }
   let renderer:T.WebGLRenderer;
   try{renderer=new T.WebGLRenderer({canvas,context,alpha:false,antialias:true});}
@@ -87,7 +90,8 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
   canvas.addEventListener('webglcontextlost',onLoss);
   return {render(shot,seconds,rotorBank,earth,basis){
     const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
-    const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(4_000_000/(w*h)));
+    const pixels=shot.playing?2_500_000:4_000_000;
+    const ratio=Math.min(2,window.devicePixelRatio||1,Math.sqrt(pixels/(w*h)));
     const pw=Math.round(w*ratio),ph=Math.round(h*ratio);
     if(width!==pw||height!==ph){
       renderer.setSize(pw,ph,false);width=pw;height=ph;
@@ -116,7 +120,8 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
     const phobosMode=shot.site==='phobos'?phobosView(shot):undefined;
     surface.draw(shot.site,view,seconds,rotorBank,phobosMode,earth,basis);
     renderer.clearDepth();
-    const showBus=!shot.transfer&&phobosMode!=='anchor';
+    const closeup=shot.transfer??emptyPhobosBerth(shot);
+    const showBus=!closeup&&phobosMode!=='anchor';
     if(stage.visible!==showBus){
       // Recenter only the light's shadow volume. Preserve the solar direction
       // when the video switches between the service bus and the tether tip.
@@ -131,15 +136,15 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
       lastShadowAngle=lightAngle;renderer.shadowMap.needsUpdate=true;
     }
     stage.visible=showBus;
-    if(shot.transfer){
+    if(closeup){
       if(!transfer){transfer=createOrbitalTransfer();scene.add(transfer.group);}
-      transfer.group.visible=true;transfer.update(shot.transfer);
-      configureTransferCamera(transferCamera,shot,aspect);
+      transfer.group.visible=true;transfer.update(closeup,!!shot.transfer);
+      configureTransferCamera(transferCamera,{...shot,transfer:closeup},aspect);
       renderer.shadowMap.needsUpdate=true;
     }else if(transfer?.group.visible){
       transfer.group.visible=false;renderer.shadowMap.needsUpdate=true;
     }
-    renderer.render(scene,shot.transfer?transferCamera:view);
+    renderer.render(scene,closeup?transferCamera:view);
   },dispose(){
     disposed=true;canvas.removeEventListener('webglcontextlost',onLoss);
     transfer?.dispose();hardware?.dispose();environment?.dispose();sun.shadow.dispose();surface.dispose();
@@ -149,8 +154,10 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
 
 // Orbital camera seconds are real viewing seconds. Advancing a 30-day logistics
 // tick must never spin a planetary horizon through a month's worth of rotations.
-export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,onExamplePhase?:(label:string)=>void){
-  let active=true,visible=true,pending=0,previous:number|null=null,feed:Feed;
+export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,onExamplePhase?:(label:string)=>void,onPreviewEnd?:()=>void,onUnavailable?:()=>void){
+  let visible=typeof IntersectionObserver==='undefined',suspended=false,finished=false;
+  let previous:number|null=null,feed:Feed|undefined,idleTimer=0;
+  let previewClock=false,selectedStation:PhobosStation|undefined;
   let site:SiteId|undefined, example:OrbitalShot['example'];
   let seconds=0,orbitSeconds=0,examplePhase='';
   const optics=createEarthOptics();
@@ -174,58 +181,102 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,onExam
     if(lastAttitude!==label){attitude.textContent=label;lastAttitude=label;}
     attitude.hidden=false;lastReadout=now;
   }
-  function schedule(){if(active&&visible&&!document.hidden&&!pending)pending=requestAnimationFrame(frame);}
+  const queue=createCameraFrameQueue(frame,()=>host.dataset.renderer==='software');
+  const schedule=queue.request;
+  function stopIdleClock(){
+    if(!idleTimer)return;
+    window.clearTimeout(idleTimer);idleTimer=0;
+    // A stationary preview sleeps until its end. Count time already spent
+    // viewing it if the tab hides or the player opens a camera picker.
+    if(previous!==null)seconds=Math.min(25,seconds+Math.max(0,(performance.now()-previous)/1000));
+    previous=null;
+  }
+  function resetClock(){stopIdleClock();seconds=0;orbitSeconds=0;previous=null;finished=false;examplePhase='';}
+  function startup(){
+    let gpu:Feed|'cpu-adapter'|null=null;
+    try{gpu=webglFeed(host,schedule,software);}catch{/* Continue on the software camera. */}
+    if(gpu&&gpu!=='cpu-adapter'){feed=gpu;host.dataset.renderer='webgl';}
+    else software(gpu==='cpu-adapter');
+  }
   function frame(now:number){
-    pending=0;
-    if(!active||document.hidden||!visible){previous=null;return;}
-    const requested=read(),moving=requested.playing;
-    const changedMount=site!==requested.site||example!==requested.example;
+    stopIdleClock();
+    const requested=read(),preview=!!requested.preview;
+    const changedMount=site!==requested.site||example!==requested.example||
+      selectedStation!==requested.phobosStation||previewClock!==preview;
     if(changedMount){
-      seconds=0;orbitSeconds=0;previous=null;site=requested.site;example=requested.example;
-      examplePhase='';
+      resetClock();site=requested.site;example=requested.example;
+      selectedStation=requested.phobosStation;previewClock=preview;
     }
-    const delta=moving&&previous!==null?Math.max(0,(now-previous)/1000):0;
+    const duration=!preview?Infinity:requested.example==='handling'?
+      (site==='phobos'?PHOBOS_EXAMPLE_DURATION:exampleDuration):25;
+    // Give a newly selected mount its full presentation after the first
+    // terrain and hardware have arrived. Asset completion wakes this queue.
+    const waitingForSurface=preview&&(!feed||host.dataset.surface==='loading');
+    const moving=requested.playing&&!finished&&!waitingForSurface;
+    const delta=moving&&previous!==null?Math.min(duration-seconds,Math.max(0,(now-previous)/1000)):0;
     seconds+=delta;orbitSeconds+=delta*(requested.rotorTimeScale??DEFAULT_ROTOR_TIME_SCALE);
-    previous=moving?now:null;
-    const sample=requested.example==='handling'?earthExample(seconds):null;
-    const current=sample?{...requested,transfer:sample.transfer}:requested;
+    const ended=moving&&seconds>=duration;
+    if(ended)finished=true;
+    previous=moving&&!ended?now:null;
+    const clock=seconds,handling=requested.example==='handling';
+    const rotorSample=handling&&requested.site!=='phobos'?rotorExample(requested.site,clock):undefined;
+    const phobosSample=handling&&requested.site==='phobos'?phobosExample(clock):undefined;
+    const sample=rotorSample??phobosSample;
+    const current={...requested,playing:requested.playing&&!finished,transfer:sample?sample.transfer:requested.transfer,
+      phobosStation:phobosSample?.station??requested.phobosStation};
     if(sample&&examplePhase!==sample.label){examplePhase=sample.label;onExamplePhase?.(sample.label);}
-    const design=requested.example?launchCameraDesign:requested.rotorDesign;
-    const rotorBank=bank(requested.example?{...current,rotorDesign:design}:current,seconds);
-    const t=sample?.orbitSeconds??orbitSeconds,phase=sample?.relativePhase??(2.15+rotorBank);
-    const earth=current.site==='earth'?earthTipFrame(t,phase,design,!current.commissioned):undefined;
-    if(earth&&host.clientWidth>=660){
+    const design=requested.site==='earth'&&requested.example?launchCameraDesign:requested.rotorDesign;
+    const rotorBank=bank({...current,rotorDesign:design},seconds);
+    const t=rotorSample?.orbitSeconds??orbitSeconds,phase=rotorSample?.relativePhase??(2.15+rotorBank);
+    const earth=current.site==='earth'?earthTipFrame(t,phase,design,!current.commissioned):
+      current.site==='phobos'?undefined:airlessTipFrame(current.site,t,phase,!current.commissioned);
+    if(earth&&current.site!=='phobos'&&host.clientWidth>=660){
       track??=createEarthTrack(host);track.box.hidden=false;
-      track.update(now,t,phase,earth,design,current.commissioned);
+      track.update(now,t,phase,earth,design,current.commissioned,current.site);
     }else if(track)track.box.hidden=true;
     const basis=earth?optics(earth,!!current.transfer,current.commissioned,current.yaw,current.pitch):undefined;
     updateAttitude(current,rotorBank,now,changedMount,earth,basis);
-    try{feed.render(current,seconds,rotorBank,earth,basis);}
-    catch(e){
-      if(host.dataset.renderer!=='webgl')throw e;
-      software();feed.render(current,seconds,rotorBank,earth,basis);
+    if(!feed)startup();
+    try{feed?.render(current,seconds,rotorBank,earth,basis);}
+    catch{
+      if(host.dataset.renderer!=='webgl'){unavailable();return;}
+      software();
+      try{feed?.render(current,seconds,rotorBank,earth,basis);}catch{unavailable();return;}
     }
-    if(moving&&(current.site!=='phobos'||current.transfer))schedule();
+    if(!feed)return;
+    if(ended){onPreviewEnd?.();return;}
+    if(!moving)return;
+    const animation=current.site!=='phobos'||current.transfer||handling||current.phobosStation==='marsward';
+    if(animation)schedule();
+    else if(preview)idleTimer=window.setTimeout(schedule,(duration-seconds)*1000);
   }
-  function software(){
-    feed?.dispose();host.dataset.renderer='software';host.dataset.surface='loading';
-    feed=createOrbitalFallback(host,schedule);schedule();
+  function unavailable(){
+    queue.dispose();window.clearTimeout(idleTimer);feed?.dispose();feed=undefined;
+    host.dataset.surface='unavailable';onUnavailable?.();
   }
-  let gpu:Feed|null=null;
-  try{gpu=webglFeed(host,schedule,software);}catch{/* Obtain a fresh 2D canvas when the GPU is unavailable. */}
-  if(gpu){feed=gpu;host.dataset.renderer='webgl';}else software();
+  function software(cpuAdapter=false){
+    feed?.dispose();feed=undefined;host.dataset.renderer='software';host.dataset.surface='loading';
+    try{feed=createOrbitalFallback(host,schedule,cpuAdapter);schedule();}
+    catch{unavailable();}
+  }
+  function visibility(){
+    stopIdleClock();previous=null;
+    queue.block(suspended||document.hidden||!visible);
+  }
+  visibility();
   const resize=new ResizeObserver(schedule);resize.observe(host);
   const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
-    visible=entries.some(e=>e.isIntersecting);
-    if(!visible){previous=null;cancelAnimationFrame(pending);pending=0;}else schedule();
+    const next=entries[entries.length-1]?.isIntersecting??false;
+    if(next!==visible){visible=next;visibility();}
   });
   observer?.observe(host);
-  function restart(){previous=null;cancelAnimationFrame(pending);pending=0;schedule();}
-  document.addEventListener('visibilitychange',restart);
+  document.addEventListener('visibilitychange',visibility);
   schedule();
-  return {invalidate:schedule,dispose(){
-    active=false;cancelAnimationFrame(pending);resize.disconnect();observer?.disconnect();
-    document.removeEventListener('visibilitychange',restart);
-    attitude.remove();track?.box.remove();feed.dispose();delete host.dataset.surface;delete host.dataset.renderer;
+  return {invalidate:schedule,setSuspended(value:boolean){
+    if(suspended!==value){suspended=value;visibility();}
+  },restartPreview(){resetClock();schedule();},dispose(){
+    window.clearTimeout(idleTimer);queue.dispose();resize.disconnect();observer?.disconnect();
+    document.removeEventListener('visibilitychange',visibility);
+    attitude.remove();track?.box.remove();feed?.dispose();delete host.dataset.surface;delete host.dataset.renderer;
   }};
 }

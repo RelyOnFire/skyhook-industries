@@ -10,7 +10,7 @@ const cues = [[0,0,-15],[2,.32,-4],[3,.40,-1],[4,.48,0],[5,.54,4],
   [11,.84,LAUNCH_RELEASE_TIME],[14,1,LAUNCH_RELEASE_TIME+18]] as const;
 export const exampleDuration = 19;
 export function earthExample(seconds:number) {
-  const local = seconds % exampleDuration;
+  const local = Math.max(0, Math.min(exampleDuration, seconds));
   let progress = 1, orbitSeconds = LAUNCH_RELEASE_TIME + 18 + Math.max(0,local-14)*24;
   for (let i=1;i<cues.length;i++) {
     const [end,p1,t1]=cues[i];

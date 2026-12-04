@@ -207,3 +207,6 @@
 .campaign-training-link{display:inline-block;margin-top:8px;font-size:12px;text-underline-offset:3px}
 
 .campaign-training-link+.campaign-training-link{margin-inline-start:16px}
+
+.map-actions.example-route{justify-content:flex-start;padding-bottom:8px}.example-route small,.orbital-director small{color:var(--ops-muted);font-size:11px}
+@media(max-width:480px){.map-inspector:has(.map-chase){height:auto;min-height:76px;flex-wrap:wrap}.map-inspector:has(.map-chase) .map-inspector-detail{min-width:50%}.map-actions.example-route{justify-content:center}}

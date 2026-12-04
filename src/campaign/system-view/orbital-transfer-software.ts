@@ -164,9 +164,10 @@ export function createTransferCompositor(){
   const viewModel=new T.Matrix4(),projection=new T.Matrix4(),lastProjection=new T.Matrix4();
   const eye=new T.Vector3();
   let image:ImageData,pixels:Uint32Array,depth:Float32Array,lastW=0,lastH=0;
-  let previous:Surface[]=[];
-  return {draw(ctx:CanvasRenderingContext2D,group:T.Group,view:T.PerspectiveCamera,width:number,height:number){
-    const scale=Math.min(1,Math.sqrt(770000/(width*height)));
+  let previous:Surface[]=[],motionPixels=420_000;
+  return {draw(ctx:CanvasRenderingContext2D,group:T.Group,view:T.PerspectiveCamera,width:number,height:number,playing=false){
+    const scale=Math.min(1,Math.sqrt((playing?motionPixels:770_000)/(width*height)));
+    const start=performance.now();
     const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
     const lensChanged=lastW!==w||lastH!==h||!lastProjection.equals(view.projectionMatrix);
     let dirty=lensChanged;
@@ -211,6 +212,11 @@ export function createTransferCompositor(){
       for(let i=0;i<current.length;i++)raster(current[i],w,h,depth,pixels,sided[i]);
       contactShadows(w,h,depth,pixels);
       out.putImageData(image,0,0);previous=current;
+      if(playing){
+        const ms=Math.max(1,performance.now()-start);
+        const target=Math.min(580_000,Math.max(180_000,w*h*11/ms));
+        if(target<motionPixels*.65||target>motionPixels*1.65)motionPixels=Math.round(target/20_000)*20_000;
+      }
     }
     ctx.drawImage(optical,0,0,width,height);
   },dispose(){previous=[];optical.width=optical.height=1;}};

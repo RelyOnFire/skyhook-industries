@@ -100,6 +100,11 @@ export class OrbitalFeedDirector{
     this.running=playing;
   }
 
+  returnToMount(now:number){
+    this.pending=[];
+    this.show(null,null,now);
+  }
+
   replay(event:OrbitalEvent,now:number){
     this.pending=this.pending.filter(e=>e.id!==event.id);
     this.show(event,'replay',now);

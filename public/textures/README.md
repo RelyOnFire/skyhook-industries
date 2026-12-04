@@ -87,13 +87,13 @@ The Bahamas, Cuba and the Florida peninsula are visible in this southward view.
 [original 4928 × 3280 JPEG](https://images-assets.nasa.gov/image/iss047e069406/iss047e069406~orig.jpg).
 `python scripts/prepare-orbital-plates.py` builds the 3200 × 2000 optical plate
 at `public/expeditions/orbit/earth.webp`. Empty space above the photographed
-limb is extended and the lower frame cropped. The Moon camera frames the actual
+limb is extended and the lower frame cropped. The archived Moon plate frames the actual
 far-side horizon and Leonov crater photographed during Apollo 16 in April 1972.
 NASA JSC, **AS16-118-18964** ·
 [NASA image record](https://images.nasa.gov/details/as16-118-18964) ·
 [original 4123 × 4123 scan](https://images-assets.nasa.gov/image/as16-118-18964/as16-118-18964~orig.jpg).
 The same script projects the credited Mercury and Ceres maps into fixed-lens plates
-for the software camera. At Phobos the camera looks back toward the anchored end of
+for the archived fixed camera. At Phobos the camera looks back toward the anchored end of
 the tether. Both renderers use a local 2560 × 2560 crop of
 [PIA10368, Phobos from 6,800 Kilometers](https://www.jpl.nasa.gov/images/pia10368-phobos-from-6800-kilometers-color/),
 a HiRISE colour photograph taken by Mars Reconnaissance Orbiter on 23 March
@@ -107,9 +107,27 @@ are illustrative. The exterior bus and commissioned tether hardware are
 original 3D models. `scripts/render-orbital-hardware.py` renders transparent
 software layers from those same meshes, materials and equipment markings.
 
-For the Expeditions rotating mounts, `python scripts/render-orbital-panorama.py`
-projects the credited surface and cloud maps around the full rotation plane. The
-lunar software camera combines its local panorama with the Moon horizon photograph
-near its original pointing. Both Earth renderers now project georeferenced imagery
-from the position and attitude of the tip. They use the GOES-19 observation in
-the Atlantic and the global surface and cloud maps elsewhere.
+The Expeditions orbital feeds project the mapped surface from the moving tip or survey hub.
+Earth uses the GOES-19 observation in the Atlantic and the global surface and cloud maps elsewhere.
+The Moon, Mercury and Ceres feeds use 4096 × 1408 equirectangular strips between
+61.875° S and 61.875° N, covering the entire accessible horizon of each model.
+For all three, resize the original equirectangular map to 4096 × 2048, keep rows
+320–1727 inclusive, and encode to WebP quality 90. The smaller global maps also
+support devices with a limited texture size and the main-thread software renderer.
+
+| Asset | Source and credit |
+| --- | --- |
+| moon-orbit.webp | [2025 CGI Moon Kit 4096 px sRGB map](https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_16bit_srgb_4k.tif), NASA/GSFC, Ernie Wright, LROC and LOLA |
+| mercury-orbit.webp | [8192 px Mercury texture](https://www.solarsystemscope.com/textures/download/8k_mercury.jpg), Solar System Scope / INOVE, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| ceres-orbit.webp | 4096 px diffuse map embedded in the [NASA VTAD Ceres model](https://science.nasa.gov/resource/ceres-3d-model/), Dawn imagery |
+
+The Phobos Mars-facing berth uses the 8192 × 4096
+[Solar System Scope Mars map](https://www.solarsystemscope.com/textures/download/8k_mars.jpg)
+by Solar System Scope / INOVE, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The local atlas retains all longitudes from the equator to 22.5° S. To reproduce
+the cropped atlas, camera lookup and still frame, pass the downloaded JPEG to
+`python scripts/prepare-marsward-camera.py`. The south-facing lens begins
+at 68° W. Rays meet a sphere 3,389.5 km in radius from a 150 km altitude. Limb
+haze is illustrative. The terrain time-lapse advances 24 modeled seconds per viewing second
+relative to the rotating Martian surface. The two example berths use
+a 5,824.42 km Mars-facing arm and a 3,000 km outward arm.

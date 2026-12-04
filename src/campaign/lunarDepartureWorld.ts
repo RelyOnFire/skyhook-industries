@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {LUNAR_LAUNCH,LUNAR_RAIL,lunarEase,lunarLaunchFrame,lunarLaunchPath} from './lunar-launch-motion.js';
+import {LUNAR_GEOGRAPHY,LUNAR_LAUNCH,LUNAR_RAIL,lunarEase,lunarLaunchFrame,lunarLaunchPath} from './lunar-launch-motion.js';
 import {createLunarLauncher,positionLunarCargo} from './LunarLauncher.js';
 import {registerPortrait} from '../visuals/VehiclePortrait.js';
 import type {WorldAssets} from './LaunchViewport.js';
@@ -18,7 +18,7 @@ export function lunarDepartureWorld({load,status}:WorldAssets){
   const moon=mesh(new THREE.SphereGeometry(LUNAR_LAUNCH.radius,256,128),surface,scene);
   // Put the corridor over the mid-latitude Hadley image reference instead of
   // sampling a polar cap, where every longitude texel converges into streaks.
-  const latitude=26.206*Math.PI/180,longitude=3.635*Math.PI/180;
+  const latitude=LUNAR_GEOGRAPHY.latitude*Math.PI/180,longitude=LUNAR_GEOGRAPHY.longitude*Math.PI/180;
   const mappedRadial=new THREE.Vector3(Math.cos(latitude)*Math.cos(longitude),Math.sin(latitude),-Math.cos(latitude)*Math.sin(longitude));
   const mappedEast=new THREE.Vector3(-Math.sin(longitude),0,-Math.cos(longitude)),mappedNorth=mappedRadial.clone().cross(mappedEast);
   const localRadial=new THREE.Vector3(LUNAR_RAIL.start.x,LUNAR_RAIL.start.y,0).normalize(),localEast=new THREE.Vector3(localRadial.y,-localRadial.x,0),localNorth=localRadial.clone().cross(localEast);

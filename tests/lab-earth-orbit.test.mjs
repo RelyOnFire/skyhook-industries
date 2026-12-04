@@ -59,5 +59,6 @@ test('the example seats the pin at the lower encounter and releases a free palle
     near(Math.hypot(old.tip.x,old.tip.y),Math.hypot(...f.tip));
   }
   assert.equal(earthExample(15).transfer,null);
-  assert.deepEqual(earthExample(exampleDuration),earthExample(0));
+  assert.equal(earthExample(exampleDuration).transfer,null);
+  assert.deepEqual(earthExample(exampleDuration+10),earthExample(exampleDuration));
 });

@@ -6,6 +6,7 @@ import { MOON_ENV } from '../simulation/environment.js';
 export type LunarPoint={x:number;y:number};
 export type LunarState={position:LunarPoint;velocity:LunarPoint};
 export const LUNAR_LAUNCH={radius:MOON_ENV.radius/1000,mu:MOON_ENV.mu/1e9,hubAltitude:200,arm:150,pickupAltitude:50,pickupSpeed:.9,acceleration:.06,clearance:.7,coastDuration:600} as const;
+export const LUNAR_GEOGRAPHY={latitude:26.206,longitude:3.635} as const;
 export const LUNAR_LABELS=['Load','Accelerate','Coast','Capture','Swing','Release'];
 export const LUNAR_MS=[4000,6000,7000,7000,8000,7000];
 export const LUNAR_STILLS=[.65,.68,.6,.55,.45,.4];

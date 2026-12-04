@@ -1,11 +1,13 @@
 import type {Campaign,SiteId} from '../model.js';
 import {ROUTES,SITES,siteLocked} from '../model.js';
 import {DEFAULT} from '../../simulation/engine.js';
-import {earthInclination,earthOrbitAxes,launchCameraDesign} from '../earth-orbit.js';
+import {earthInclination,earthOrbitAxes,earthOrbitRate,launchCameraDesign} from '../earth-orbit.js';
+import {airlessOrbitAxes,airlessOrbits} from '../airless-orbit.js';
 import type {TrafficItem} from '../traffic.js';
 import {bodies,chaseFraming,corridor,phobosArms,progress,plus,minus,magnitude,times,projector,type Body,type Vec,type Projection} from './geometry.js';
 import {globePainter} from './globes.js';
 import {drawCraft} from './craft.js';
+import {createCameraFrameQueue} from './camera-frame-queue.js';
 import {createPlaybackClock} from './playback.js';
 
 export type Target='system'|'flight'|'swarm'|SiteId;
@@ -25,12 +27,15 @@ const stars=Array.from({length:390},(_,i):Vec=>{
   return [Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)];
 });
 function visibleBodies(world:Campaign|null):Body[]{
-  return world?.solar.powerLink?['sun','mercury','earth','moon','mars','phobos','ceres']:['sun','mercury','earth','moon','mars','phobos'];
+  return !world||world.solar.powerLink?['sun','mercury','earth','moon','mars','phobos','ceres']:['sun','mercury','earth','moon','mars','phobos'];
 }
-function tetherTrack(body:typeof bodies.earth,angle:number,inclination=earthInclination()):Vec{
-  const r=body.r*1.46;
-  if(body===bodies.earth)return plus(body.at,times(earthOrbitAxes(angle,0,inclination).radial,r));
-  return plus(body.at,[r*Math.cos(angle),r*.8*Math.sin(angle),r*.6*Math.sin(angle)]);
+type RotorSite=Exclude<SiteId,'phobos'>;
+function tetherAxes(id:RotorSite,angle:number,inclination:number){
+  return id==='earth'?earthOrbitAxes(angle,0,inclination):airlessOrbitAxes(id,angle);
+}
+function tetherTrack(id:RotorSite,angle:number,inclination=earthInclination()):Vec{
+  const body=bodies[id];
+  return plus(body.at,times(tetherAxes(id,angle,inclination).radial,body.r*1.46));
 }
 
 function samples(steps:number,at:(t:number)=>Vec):Vec[]{
@@ -41,9 +46,9 @@ const orbits=([...SITES,'mars'] as const).map(id=>{
   const parent=id==='phobos'?'mars':id==='moon'?'earth':'sun',origin=bodies[parent].at;
   const radius=magnitude(minus(bodies[id].at,origin));
   return {id,orbit:samples(110,t=>plus(origin,[Math.cos(t*tau)*radius,0,Math.sin(t*tau)*radius])),
-    track:samples(74,t=>tetherTrack(bodies[id],t*tau))};
+    track:id==='mars'||id==='phobos'?[]:samples(74,t=>tetherTrack(id,t*tau))};
 });
-const equatorialTrack=samples(74,t=>tetherTrack(bodies.earth,t*tau,0));
+const equatorialTrack=samples(74,t=>tetherTrack('earth',t*tau,0));
 const lanes=ROUTES.map(leg=>({...leg,line:samples(60,t=>corridor(leg.a,leg.b,t)),
   tugLine:leg.a==='phobos'||leg.b==='phobos'?samples(45,t=>corridor(leg.a,leg.b,t,'tug')):undefined}));
 const mirrorLane=samples(40,t=>corridor('mercury','swarm',t));
@@ -58,19 +63,16 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
   const base=document.createElement('canvas'),plate=base.getContext('2d',{alpha:false});
   if(!g||!plate)throw Error('Canvas unavailable');
   const clock=createPlaybackClock(),motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let hits:Hit[]=[],pending=0,active=true,inViewport=true,baseKey='',surfaceRevision=0;
+  let hits:Hit[]=[],suspended=false,inViewport=true,baseKey='',surfaceRevision=0;
   let baseHits:Hit[]=[],baseLabels:Label[]=[];
   const hull=document.createElement('canvas');
   let hullKey='';
-  const invalidate=()=>{
-    if(!active||document.hidden||!inViewport||pending)return;
-    pending=requestAnimationFrame(now=>{
-      pending=0;
-      const scene=read();
-      draw(scene,now);
-      if(scene.playing&&scene.world&&!motion.matches)invalidate();
-    });
-  };
+  const frames=createCameraFrameQueue(now=>{
+    const scene=read();
+    draw(scene,now);
+    if(scene.playing&&scene.world&&!motion.matches)frames.request();
+  },()=>false);
+  const invalidate=frames.request;
   const spheres=globePainter(()=>{surfaceRevision++;invalidate();});
   function draw(scene:Scene,now:number){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!g||!plate)return;
@@ -89,7 +91,7 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
     const earthDesign=world?(world.earthDesign?.design??DEFAULT):launchCameraDesign;
     const inclination=earthInclination(earthDesign);
     const surfaces=shown.map(id=>({point:p(bodies[id].at),r:bodies[id].r,aspect:id==='phobos'?.83:1}));
-    const commissioned=(id:SiteId)=>world?world.ports[id].level>0:id==='earth';
+    const commissioned=(id:SiteId)=>!world||world.ports[id].level>0;
     const inFrame=(x:number,y:number,r:number)=>x+r>=0&&x-r<=w&&y+r>=0&&y-r<=h;
     function blocked(q:Point){
       for(const {point,r,aspect} of surfaces){
@@ -169,7 +171,7 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
       }
       const sameLeg=(a:SiteId,b:SiteId,from?:SiteId,to?:string)=>(a===from&&b===to)||(a===to&&b===from);
       for(const leg of lanes){
-        if([leg.a,leg.b].some(id=>world?siteLocked(world,id):id==='mercury'||id==='ceres'))continue;
+        if(world&&[leg.a,leg.b].some(id=>siteLocked(world,id)))continue;
         const followed=tracked&&sameLeg(leg.a,leg.b,tracked.from,tracked.to);
         const planned=sameLeg(leg.a,leg.b,route?.from,route?.to);
         const useTugLane=followed?tracked.mode==='tug':!commissioned('phobos');
@@ -193,12 +195,15 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
       if(id==='phobos'||id==='mars'||id==='sun'||!commissioned(id))continue;
       const body=bodies[id],o=p(body.at);
       if(!o.visible||!inFrame(o.x,o.y,body.r*2.1*o.scale))continue;
-      const argument=-.88+day*.045,hub=tetherTrack(body,argument,inclination),spin=day*.37+.55;
-      const axes=id==='earth'?earthOrbitAxes(argument,0,inclination):null;
+      const argument=-.88+day*.045,hub=tetherTrack(id,argument,inclination);
+      const axes=tetherAxes(id,argument,inclination);
+      const spinRate=id==='earth'?2*earthDesign.tipSpeedKms/earthDesign.spanKm:airlessOrbits[id].spinRate;
+      const orbitRate=id==='earth'?earthOrbitRate(earthDesign.altitudeKm):airlessOrbits[id].orbitalRate;
+      const spin=argument*(spinRate/orbitRate-1)+.55;
       // The map exaggerates clearance and arm length by the same factor.
-      const earthArm=body.r*.46*earthDesign.spanKm/(2*(earthDesign.altitudeKm??DEFAULT.altitudeKm));
-      const arm:Vec=axes?times(plus(times(axes.radial,Math.cos(spin)),times(axes.forward,Math.sin(spin))),earthArm)
-        :[Math.sin(spin)*body.r*.56,Math.cos(spin)*body.r*.56,0];
+      const armRatio=id==='earth'?earthDesign.spanKm/(2*(earthDesign.altitudeKm??DEFAULT.altitudeKm))
+        :airlessOrbits[id].armKm/airlessOrbits[id].altitudeKm;
+      const arm=times(plus(times(axes.radial,Math.cos(spin)),times(axes.forward,Math.sin(spin))),body.r*.46*armRatio);
       path(g,samples(8,t=>plus(hub,times(arm,2*t-1))),'#e5c59d',wide?1.2:2);
       for(const at of [hub,minus(hub,arm),plus(hub,arm)]){
         const tip=p(at);if(!tip.visible||blocked(tip))continue;
@@ -285,7 +290,7 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
     }
   }
   function resume(){
-    clock.reset();cancelAnimationFrame(pending);pending=0;
+    clock.reset();frames.block(suspended||document.hidden||!inViewport);
     invalidate();
   }
   const resize=new ResizeObserver(invalidate);resize.observe(canvas);
@@ -296,10 +301,10 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
   visibility?.observe(canvas);
   motion.addEventListener('change',resume);
   document.addEventListener('visibilitychange',resume);
-  invalidate();
-  return {invalidate,pick(x:number,y:number){return hits.filter(s=>Math.hypot(x-s.x,y-s.y)<=s.r).sort((a,b)=>Math.hypot(x-a.x,y-a.y)/a.r-Math.hypot(x-b.x,y-b.y)/b.r)[0]?.id;},
+  resume();
+  return {invalidate,setSuspended(next:boolean){if(suspended!==next){suspended=next;resume();}},pick(x:number,y:number){return hits.filter(s=>Math.hypot(x-s.x,y-s.y)<=s.r).sort((a,b)=>Math.hypot(x-a.x,y-a.y)/a.r-Math.hypot(x-b.x,y-b.y)/b.r)[0]?.id;},
     dispose(){
-      active=false;resize.disconnect();visibility?.disconnect();cancelAnimationFrame(pending);
+      frames.dispose();resize.disconnect();visibility?.disconnect();
       motion.removeEventListener('change',resume);document.removeEventListener('visibilitychange',resume);spheres.dispose();
     }};
 }

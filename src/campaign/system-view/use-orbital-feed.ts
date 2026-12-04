@@ -69,5 +69,9 @@ export function useOrbitalFeed({worldId,events,site,followNetwork,playing,viewpo
     director.replay(event,performance.now());
     refresh();
   },[director,refresh]);
-  return {...snapshot,progress,replay,focus};
+  const returnToMount=useCallback(()=>{
+    director.returnToMount(performance.now());
+    refresh();
+  },[director,refresh]);
+  return {...snapshot,progress,replay,focus,returnToMount};
 }

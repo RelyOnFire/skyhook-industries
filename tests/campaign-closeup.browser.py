@@ -8,9 +8,10 @@ from pathlib import Path
 import re
 import subprocess
 import threading
+from campaign_camera_switching import CAMERA_PROBE, choose_camera_option, verify_camera_switching
 from playwright.sync_api import sync_playwright, expect
 from campaign_orbital_traffic import (
-    backdrop_motion, check_phobos_landscape, verify_live_traffic, verify_pickup_and_tracking,
+    backdrop_motion, camera_frame, check_phobos_landscape, exterior_terrain, verify_live_traffic, verify_pickup_and_tracking,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,11 +38,12 @@ RECORDS = """async () => {
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable')
+    parser.add_argument('--switching-only', action='store_true', help='Exercise camera selectors and render suspension')
     parser.add_argument('--operations-only', action='store_true', help='Run the campaign-connected orbital transfers')
     parser.add_argument('--orbital-only', action='store_true', help='Run the orbital camera and network playback regressions')
     parser.add_argument('--origin', help='Check a published branch in an isolated browser profile')
     args = parser.parse_args()
-    out = ROOT / 'qa/browser' / ('orbital-traffic' if args.operations_only else 'orbital-camera' if args.orbital_only else 'campaign-closeup')
+    out = ROOT / 'qa/browser' / ('camera-switching' if args.switching_only else 'orbital-traffic' if args.operations_only else 'orbital-camera' if args.orbital_only else 'campaign-closeup')
     out.mkdir(parents=True, exist_ok=True)
     server = None
     if args.origin:
@@ -270,6 +272,37 @@ def main():
             natural.get_by_role('button', name='Watch example pickup', exact=True).click()
             expect(phase).to_have_text('Payload approach')
             assert records(natural) == []
+            natural.get_by_role('button', name='Follow example payload', exact=True).click()
+            expect(natural.locator('.system-instruments')).to_contain_text('3 t')
+            natural.get_by_role('button', name='Watch arrival', exact=True).click()
+            expect(natural.get_by_role('button', name='3D camera target', exact=True)).to_have_attribute('data-value', 'phobos')
+            natural.get_by_role('button', name='Fly example again', exact=True).click()
+            expect(natural.locator('.system-instruments')).to_contain_text('3 t')
+            natural.get_by_role('button', name='Exit example', exact=True).click()
+            natural.emulate_media(reduced_motion='reduce')
+            mount = natural.get_by_role('button', name='3D camera target', exact=True)
+            choose_camera_option(mount,'phobos')
+            stations = natural.get_by_role('region', name='Phobos station cameras')
+            expect(stations.get_by_role('button', name='Handoff sequence')).to_have_attribute('aria-pressed','true')
+            expect(phase).to_contain_text('Outward terminal')
+            phobos = natural.get_by_role('img', name='Phobos orbital camera', exact=True)
+            views = []
+            for name in ('Anchor profile','Outward berth','Mars-facing berth'):
+                btn = stations.get_by_role('button',name=name,exact=True)
+                btn.click()
+                expect(btn).to_have_attribute('aria-pressed','true')
+                phobos.scroll_into_view_if_needed()
+                expect(phobos).to_have_attribute('data-surface','ready')
+                natural.wait_for_timeout(300)
+                frame = camera_frame(phobos.locator('canvas'),str(out / 'phobos-marsward-cold.png') if name=='Mars-facing berth' else None)
+                views.append(frame)
+                if name=='Mars-facing berth':
+                    terrain = exterior_terrain(natural, frame, (.04,.56,.20,.09))
+                    print('MARSWARD', terrain, flush=True)
+                    assert terrain['red'] > 100 and terrain['red'] > 1.3*terrain['green'] and terrain['contrast'] > 3, terrain
+                    report['marsward_terrain'] = terrain
+            assert len(set(views)) == len(views), 'Phobos station controls show identical imagery'
+            assert records(natural) == []
             report['welcome_camera'] = 'Opening the camera shows capture, carry and release with no saved network.'
 
         finally:
@@ -277,6 +310,7 @@ def main():
 
     def verify_orbital_camera(browser, graphics, width, height):
         context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='no-preference')
+        context.add_init_script(CAMERA_PROBE)
         if graphics == 'webgl':
             # Exercise the real GPU pipeline on CI's software GL implementation.
             # Only the reported adapter name changes; all draw calls remain real.
@@ -290,9 +324,11 @@ def main():
                     return String(kind).includes('webgl') ? null : original.call(this, kind, ...args);
                 };""")
         camera = context.new_page()
+        textures_loaded = set()
+        context.on('response', lambda response: textures_loaded.add(response.url.rsplit('/',1)[-1]) if response.ok else None)
         camera.on('pageerror', lambda error: report['errors'].append(str(error)))
         camera.on('console', lambda msg: report['errors'].append(msg.text) if 'Shader Error' in msg.text else None)
-        target = camera.get_by_label('3D camera target', exact=True)
+        target = camera.get_by_role('button', name='3D camera target', exact=True)
         try:
             if graphics == 'webgl':
                 import_world(camera, 'late')
@@ -311,15 +347,15 @@ def main():
                 verify_playback(camera, 'late-network-30-days-per-sec')
             else:
                 # The only active equipment in a new save is the Earth skyhook.
-                target.select_option('earth')
+                choose_camera_option(target, 'earth')
                 verify_playback(camera, 'earth-skyhook-only')
-                target.select_option('system')
+                choose_camera_option(target, 'system')
             expect(camera.get_by_text('Saved in this browser', exact=True)).to_be_visible()
             before = records(camera)
             tab = camera.get_by_role('button', name='Orbital camera', exact=True)
             tab.click()
             expect(tab).to_have_attribute('aria-pressed', 'true')
-            expect(target).to_have_value('earth')
+            expect(target).to_have_attribute('data-value', 'earth')
 
             def surface(container, site, renderer):
                 host = container.locator(f'[aria-label="{site} orbital camera"][data-renderer]')
@@ -350,11 +386,11 @@ def main():
             earth.press('ArrowRight')
             assert canvas.screenshot() != base, 'Camera failed to respond to a keyboard pan'
             dialog.get_by_role('button', name='Reset angle', exact=True).click()
-            speed = dialog.get_by_label('Rotor speed', exact=True)
-            expect(speed).to_have_value('24')
-            speed.select_option('1')
-            expect(speed).to_have_value('1')
-            speed.select_option('24')
+            speed = dialog.get_by_role('button', name='Rotor speed', exact=True)
+            expect(speed).to_have_attribute('data-value', '24')
+            choose_camera_option(speed, '1')
+            expect(speed).to_have_attribute('data-value', '1')
+            choose_camera_option(speed, '24')
             first = canvas.screenshot()
             dialog.get_by_role('button', name='Play camera', exact=True).click()
             pause = dialog.get_by_role('button', name='Pause camera', exact=True)
@@ -367,7 +403,8 @@ def main():
             assert swing['changed'] > .10 and swing['mean'] > 3, f'Earth horizon barely moves at viewing speed: {swing}'
             camera.wait_for_timeout(200)
             assert canvas.screenshot() == still, 'Paused orbital preview still moves'
-            target.select_option('phobos')
+            initial_contexts = camera.evaluate('window.cameraProbe.glCreated')
+            choose_camera_option(target, 'phobos')
             phobos = surface(dialog, 'Phobos', graphics)
             photo = phobos.locator('canvas').screenshot(path=str(out / f'orbital-phobos-{graphics}-{width}.png'))
             expect(speed).to_have_count(0)
@@ -384,12 +421,24 @@ def main():
             assert not dialog.evaluate('e => e.scrollWidth > e.clientWidth+1')
             assert not camera.evaluate('document.documentElement.scrollWidth > innerWidth+1')
             if graphics == 'webgl':
+                assert initial_contexts > 0
+                assert camera.evaluate('window.cameraProbe.glCreated') == initial_contexts
                 phobos.locator('canvas').evaluate("""canvas => canvas.dispatchEvent(
                     new Event('webglcontextlost', {cancelable: true}))""")
                 surface(dialog, 'Phobos', 'software')
             camera.keyboard.press('Escape')
             expect(dialog).not_to_be_visible()
-            expect(target).to_have_value('phobos')
+            expect(target).to_have_attribute('data-value', 'phobos')
+            if graphics == 'webgl':
+                camera.get_by_role('button', name='Route map', exact=True).click()
+                camera.wait_for_function('window.cameraProbe.workers === 0 && window.cameraProbe.glLive === 0')
+                camera.get_by_role('button', name='Orbital camera', exact=True).click()
+                surface(camera, 'Phobos', graphics)
+                expect(target).to_have_attribute('data-value', 'phobos')
+                camera.get_by_role('button', name='Route map', exact=True).click()
+                camera.wait_for_function('window.cameraProbe.workers === 0 && window.cameraProbe.glLive === 0')
+                camera.get_by_role('button', name='Orbital camera', exact=True).click()
+                surface(camera, 'Phobos', graphics)
             assert records(camera) == before, 'Camera controls or the local preview wrote to the campaign'
 
             camera.get_by_role('button', name='Play simulation', exact=True).click()
@@ -401,13 +450,44 @@ def main():
                 camera.get_by_role('button', name='Play simulation', exact=True).click()
                 expect(camera.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
                 camera.get_by_role('button', name='Pause simulation', exact=True).click()
-                target.select_option('earth')
+                choose_camera_option(target, 'earth')
                 view = surface(camera, 'Earth', graphics).locator('canvas')
                 camera.get_by_role('button', name='Play camera', exact=True).click()
                 first = view.screenshot()
                 camera.wait_for_timeout(380)
                 assert first != view.screenshot(), 'Explicit camera playback did not work under reduced motion'
                 camera.get_by_role('button', name='Pause camera', exact=True).click()
+
+            # Start from a commissioned, paused campaign on either renderer.
+            # The close-ups should immediately show the native surface and
+            # respond to the rotor, including on phone-sized fallback cameras.
+            if graphics == 'software':
+                camera.emulate_media(reduced_motion='no-preference')
+                import_world(camera,'late')
+                tab.click()
+            captured = {}
+            for site in ('moon','mercury','ceres'):
+                choose_camera_option(target, site)
+                exterior = surface(camera, site.title(), graphics).locator('canvas')
+                exterior.scroll_into_view_if_needed()
+                # Surface readiness includes texture decode. Give the worker
+                # its first paint before taking the stationary reference.
+                camera.wait_for_timeout(500)
+                first = camera_frame(exterior, str(out / f'orbital-{site}-{graphics}.png'))
+                terrain = exterior_terrain(camera, first)
+                camera.get_by_role('button', name='Play camera', exact=True).click()
+                exterior.scroll_into_view_if_needed()
+                camera.wait_for_timeout(1400)
+                camera.get_by_role('button', name='Pause camera', exact=True).click()
+                camera.wait_for_timeout(250)
+                last = camera_frame(exterior)
+                motion = backdrop_motion(camera, first, last)
+                captured[site] = {'surface':terrain, 'motion':motion}
+                print('OUTPOST', site, graphics, terrain, motion, flush=True)
+                assert site+'-orbit.webp' in textures_loaded, (site,graphics,textures_loaded)
+                assert terrain['illuminated'] > .08 and terrain['contrast'] > 7, (site, graphics, terrain)
+                assert motion['changed'] > .04 and motion['mean'] > 1, (site, graphics, motion)
+            report.setdefault('outpost_motion',{})[graphics] = captured
         except Exception:
             camera.screenshot(path=str(out / f'orbital-{graphics}-failure.png'))
             raise
@@ -439,6 +519,13 @@ def main():
             detail_requests = []
             page.on('request', lambda request: detail_requests.append(request.url) if '/textures/earth-launch-atlantic.webp' in request.url else None)
             try:
+                if args.switching_only or not args.operations_only:
+                    verify_camera_switching(browser, import_world, records, report)
+                    done('Camera mount changes stay in-page and pause drawing when hidden, idle, or choosing a view')
+                    if args.switching_only:
+                        assert not report['errors'], report['errors']
+                        report['status'] = 'passed'
+                        return
                 verify_live_traffic(browser, import_world, records, out, report)
                 done('Real manual, scheduled and arriving freight drives the orbital camera, including complete transfers inside one fast campaign tick')
                 verify_pickup_and_tracking(browser, import_world, records, out, report)
@@ -464,15 +551,15 @@ def main():
                 sky_before = records(sky)
                 fleet = sky_before[0]['state']
                 sky.get_by_role('button', name='3D system', exact=True).click()
-                target = sky.get_by_label('3D camera target', exact=True)
+                target = sky.get_by_role('button', name='3D camera target', exact=True)
                 camera_canvas = sky.locator('.system-frame canvas')
-                target.select_option('ceres')
+                choose_camera_option(target, 'ceres')
                 expect(camera_canvas).to_have_accessible_name(re.compile('^Ceres in 3D'))
                 expect(sky.locator('.system-instruments')).to_contain_text('Tether capacity')
-                target.select_option('swarm')
+                choose_camera_option(target, 'swarm')
                 expect(sky.locator('.system-instruments')).to_contain_text(f"{fleet['solar']['deployedT']:,} t")
                 batch = fleet['solar']['deployments'][0]
-                target.select_option('mirror-' + str(batch['id']))
+                choose_camera_option(target, 'mirror-' + str(batch['id']))
                 expect(sky.locator('.system-instruments')).to_contain_text('Mirrors')
                 sky.get_by_role('button', name='Expand', exact=True).click()
                 sky_dialog = sky.get_by_role('dialog', name='Expanded 3D system')
@@ -482,9 +569,9 @@ def main():
                 sky.keyboard.press('Escape')
                 expect(sky_dialog).not_to_be_visible()
                 sky.set_viewport_size({'width': 320, 'height': 800})
-                expect(target).to_have_value('mirror-' + str(batch['id']))
+                expect(target).to_have_attribute('data-value', 'mirror-' + str(batch['id']))
                 assert not sky.evaluate('document.documentElement.scrollWidth > innerWidth + 1')
-                target.select_option('system')
+                choose_camera_option(target, 'system')
                 sky.locator('.system-view').screenshot(path=str(out / 'network-3d-mobile.png'))
                 sky.get_by_role('button', name='Route map', exact=True).click()
                 expect(sky.locator('.map-flight.tracked')).to_have_attribute('data-traffic-id', 'mirror-' + str(batch['id']))

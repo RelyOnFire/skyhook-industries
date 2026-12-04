@@ -12,8 +12,8 @@ const up=new T.Vector3(0,1,0),identity=new T.Quaternion(),tau=2*Math.PI;
  * bus is common to the site survey view; commissioned facilities add their
  * own guide mechanism. All dimensions below describe the visual rig in metres. */
 export function createOrbitalHardware(site:SiteId,commissioned:boolean){
-  const earthTip=commissioned&&site==='earth';
-  const group=new T.Group(),surfaces=orbitalSurfaces(SITE[site].name,earthTip);
+  const rotatingTip=commissioned&&site!=='phobos';
+  const group=new T.Group(),surfaces=orbitalSurfaces(SITE[site].name,rotatingTip);
   const materials:T.MeshStandardMaterial[]=[],buckets=new Map<T.Material,T.BufferGeometry[]>();
   function finish(name:string,color:string,metalness:number,roughness:number,map?:T.Texture){
     const material=new T.MeshStandardMaterial({name,color,metalness,roughness,map:map??null});
@@ -121,8 +121,8 @@ export function createOrbitalHardware(site:SiteId,commissioned:boolean){
     hose([[1.43,-.58,z],[1.41,-.49,z+.02],[1.42,-.45,z+.07],[1.69,-.45,z+.07],[1.72,-.49,z+.025],[1.69,-.58,z]],.022,steel);
   }
 
-  if(earthTip){
-    // At the Earth's tip the main arm is physically terminated on the load
+  if(rotatingTip){
+    // At a rotating tip the main arm is physically terminated on the load
     // frame. Looking obliquely across it lets the tapes leave the image on
     // their way to the hub. Only the near-field portion is resolvable here.
     const root=vec([1.00,-.055,-2.83]),hubward=vec(armInExteriorCamera).normalize();
@@ -259,8 +259,7 @@ export function createOrbitalHardware(site:SiteId,commissioned:boolean){
     function cable(x:number,dist:number):XYZ{
       return vec(pivot).add(radial).add(new T.Vector3(x,0,0)).addScaledVector(lead,dist).toArray();
     }
-    const tracks=site==='phobos'?[-.041,.041]:[0];
-    for(const x of tracks){
+    for(const x of [-.041,.041]){
       // The inboard strand follows the drum before passing through the deck.
       // The outbound strand begins at that same tangency point.
       const axleAxis=new T.Vector3(1,0,0);

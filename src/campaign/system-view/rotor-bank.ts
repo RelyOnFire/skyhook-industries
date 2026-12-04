@@ -1,5 +1,6 @@
-import {DEFAULT,LUNAR_DEFAULT} from '../../simulation/engine.js';
+import {DEFAULT} from '../../simulation/engine.js';
 import {earthOrbitRate, LAUNCH_GEOGRAPHY, type CameraDesign} from '../earth-orbit.js';
+import {airlessOrbits,type AirlessSite} from '../airless-orbit.js';
 import type {SiteId} from '../model.js';
 
 export const DEFAULT_ROTOR_TIME_SCALE=24;
@@ -7,11 +8,14 @@ export const DEFAULT_ROTOR_TIME_SCALE=24;
 type RotorDesign=CameraDesign;
 type RotorShot={site:SiteId;commissioned:boolean;rotorDesign?:RotorDesign;rotorTimeScale?:number};
 
+function opticalFrame(site:AirlessSite){
+  const o=airlessOrbits[site];
+  return {body:site,radius:o.radiusKm,distance:o.radiusKm+o.altitudeKm,latitude:o.inclinationDeg,
+    longitude:o.longitudeDeg,period:2*Math.PI/o.orbitalRate};
+}
 export const opticalFrames={
   earth:   {body:'earth', radius:6371, distance:6371+DEFAULT.altitudeKm, latitude:LAUNCH_GEOGRAPHY.latitude, longitude:LAUNCH_GEOGRAPHY.longitude, period:2*Math.PI/earthOrbitRate()},
-  moon:    {body:'moon', radius:1737.4, distance:1937.4, latitude:4, longitude:148.36, period:7650},
-  mercury: {body:'mercury', radius:2439.7, distance:2760, latitude:7, longitude:-41, period:6140},
-  ceres:   {body:'ceres', radius:469.7, distance:565, latitude:4, longitude:80, period:10750},
+  moon:opticalFrame('moon'),mercury:opticalFrame('mercury'),ceres:opticalFrame('ceres'),
 } as const;
 
 const photoHalf=Math.tan(27*Math.PI/180)*1.07;
@@ -42,9 +46,9 @@ export function createRotorBank(){
   return (shot:RotorShot,seconds:number)=>{
     if(site!==shot.site||wasCommissioned!==shot.commissioned||seconds<previousSeconds)angle=0;
     else if(shot.commissioned&&shot.site!=='phobos'){
-      const design=shot.site==='earth'&&shot.rotorDesign?shot.rotorDesign:shot.site==='moon'?LUNAR_DEFAULT:DEFAULT;
-      const orbitRate=shot.site==='earth'?earthOrbitRate(design.altitudeKm):2*Math.PI/opticalFrames[shot.site].period;
-      const rate=2*design.tipSpeedKms/design.spanKm-orbitRate;
+      const design=shot.rotorDesign??DEFAULT;
+      const rate=shot.site==='earth'?2*design.tipSpeedKms/design.spanKm-earthOrbitRate(design.altitudeKm)
+        :airlessOrbits[shot.site].spinRate-airlessOrbits[shot.site].orbitalRate;
       angle+=(seconds-previousSeconds)*rate*(shot.rotorTimeScale??DEFAULT_ROTOR_TIME_SCALE);
     }
     site=shot.site;wasCommissioned=shot.commissioned;previousSeconds=seconds;

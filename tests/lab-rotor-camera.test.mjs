@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRotorBank,DEFAULT_ROTOR_TIME_SCALE,opticalFrames} from '../.lab-test/campaign/system-view/rotor-bank.js';
+import {airlessOrbits} from '../.lab-test/campaign/airless-orbit.js';
 const earth={site:'earth',commissioned:true};
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10,`${a} vs ${b}`);
 const earthOrbitRate=2*Math.PI/opticalFrames.earth.period;
@@ -36,7 +37,7 @@ test('watching from the stationary Phobos anchor or an unbuilt site does not tur
 test('Moon, Mercury and Ceres cross both the ground-facing and sky-facing sectors in one optical revolution',()=>{
   for(const site of ['moon','mercury','ceres']){
     const camera=createRotorBank(),shot={site,commissioned:true};
-    const speed=(.004-2*Math.PI/opticalFrames[site].period)*DEFAULT_ROTOR_TIME_SCALE;
+    const speed=(airlessOrbits[site].spinRate-2*Math.PI/opticalFrames[site].period)*DEFAULT_ROTOR_TIME_SCALE;
     near(camera(shot,0),0);
     for(const angle of [Math.PI/2,Math.PI,3*Math.PI/2,2*Math.PI])near(camera(shot,angle/speed),angle);
   }

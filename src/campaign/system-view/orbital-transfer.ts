@@ -10,7 +10,7 @@ export function createOrbitalTransfer(){
   let grapple:ReturnType<typeof makeGrapple>|undefined;
   let scope:ReturnType<typeof createTipInstruments>|undefined;
   let cargo:ReturnType<typeof createOrbitalFreight>|undefined,lastCargo='';
-  return {group,update(t:TransferView){
+  return {group,update(t:TransferView,cargoPresent=true){
     const pose=transferPose(t),hasGrapple=t.mode==='tether';
     if(hasGrapple&&!grapple){
       grapple=makeGrapple();scope=createTipInstruments();
@@ -23,6 +23,8 @@ export function createOrbitalTransfer(){
         scope!.group.position.set(pose.head.x,0,pose.head.z);
       }
     }
+    if(cargo)cargo.group.visible=cargoPresent;
+    if(!cargoPresent){group.updateMatrixWorld(true);return;}
     const key=t.kind+(t.mode==='tug'?'/tug':'');
     if(!cargo||key!==lastCargo){
       if(cargo){group.remove(cargo.group);cargo.dispose();}
