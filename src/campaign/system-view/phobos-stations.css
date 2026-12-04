@@ -1,0 +1,6 @@
+.phobos-stations{display:grid;gap:7px;padding:12px 16px;border-top:1px solid #ffffff19}
+.phobos-stations [role=group]{display:flex;flex-wrap:wrap;gap:5px}
+.campaign .phobos-stations button{background:#121c22;border:1px solid #425158;border-radius:4px;padding:6px 11px;color:#cbd5da;font-size:13px;cursor:pointer}
+.campaign .phobos-stations button[aria-pressed=true]{color:#fff3e7;background:#392a20;border-color:#c99568}
+.campaign .phobos-stations button:focus-visible{outline:2px solid #f5bb88;outline-offset:2px}
+.phobos-stations small{color:#a7b3b8;font-size:12px}
