@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {transferPose,transferPhase,transferBank} from '../.lab-test/campaign/system-view/orbital-transfer-pose.js';
+import {transferPose,transferPhase} from '../.lab-test/campaign/system-view/orbital-transfer-pose.js';
 import {EYE,PIN,bearingHeight,fittingClearance,pinTip} from '../.lab-test/visuals/capture-fitting.js';
 
 test('the grapple inserts and retracts through a centered eye; the pin bears the load while carrying',()=>{
@@ -51,11 +51,4 @@ test('tug visits and array launches never acquire a grapple',()=>{
       }
     }
   }
-});
-
-test('the rotating tip sweeps the horizon while an anchored Phobos transfer holds its reference frame',()=>{
-  const transfer={mode:'tether',direction:'departure',kind:'water',progress:0};
-  const start=transferBank(transfer,false), end=transferBank({...transfer,progress:.96},false);
-  assert.ok(Math.abs(end-start)>.1);
-  for(const progress of [0,.45,.96])assert.equal(transferBank({...transfer,progress},true),0);
 });

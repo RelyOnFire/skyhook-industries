@@ -99,3 +99,9 @@ unavailable. Optics, light and camera motion
 are illustrative. The exterior bus and commissioned tether hardware are
 original 3D models. `scripts/render-orbital-hardware.py` renders transparent
 software layers from those same meshes, materials and equipment markings.
+
+For the Expeditions rotating mounts, `python scripts/render-orbital-panorama.py`
+projects the credited surface and cloud maps around the full rotation plane. The
+software camera combines these local panoramas with the Earth and Moon horizon
+photographs near their original pointing. Planet locations and weather in these
+representative shots are illustrative.

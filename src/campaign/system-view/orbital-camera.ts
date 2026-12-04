@@ -1,16 +1,17 @@
 import * as T from 'three';
 import type {SiteId} from '../model.js';
 import type {Design} from '../../simulation/engine.js';
-import {createRotorBank} from './rotor-bank.js';
+import {boresightElevation,createRotorBank,opticalFrames} from './rotor-bank.js';
 import {configureTransferCamera,createOrbitalTransfer} from './orbital-transfer.js';
 import type {TransferView} from './orbital-transfer-pose.js';
+import {phobosView} from './phobos-optics.js';
 import {createOrbitalSurface} from './orbital-camera-surface.js';
 import {createOrbitalHardware} from './orbital-hardware.js';
 import {createOrbitalFallback} from './orbital-fallback.js';
 
 export type OrbitalShot={
   site:SiteId;commissioned:boolean;day:number;playing:boolean;rate:number;
-  yaw:number;pitch:number;zoom:number;rotorDesign?:Pick<Design,'tipSpeedKms'|'spanKm'>;transfer?:TransferView|null;
+  yaw:number;pitch:number;zoom:number;rotorTimeScale?:number;rotorDesign?:Pick<Design,'tipSpeedKms'|'spanKm'>;transfer?:TransferView|null;
 };
 type Feed={
   render(shot:OrbitalShot,elapsed:number,rotorBank:number):void;
@@ -65,7 +66,8 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
   const hemi=new T.HemisphereLight('#e5edf5','#a2c6e4',.66);
   const sun=new T.DirectionalLight('#fff0da',3.65);
   sun.target.position.set(.66,-.42,-3.3);
-  const sunlightOffset=new T.Vector3(-4.4,4,2.4);
+  const sunlightOffset=new T.Vector3(-4.4,4,2.4),sunInMount=new T.Vector3(),spinAxis=new T.Vector3(1,0,0);
+  let lastShadowAngle=NaN;
   sun.position.copy(sun.target.position).add(sunlightOffset);
   sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
   Object.assign(sun.shadow.camera,{left:-3.2,right:3.2,top:3.2,bottom:-3.2,near:.1,far:16});
@@ -97,23 +99,33 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|null
       stage.position.z=Math.min(0,(aspect-1.3)*.65);
       renderer.shadowMap.needsUpdate=true;
     }
-    if(!hardware||previousSite!==shot.site||previousCommissioned!==shot.commissioned){
-      if(hardware){stage.remove(hardware.group);hardware.dispose();}
-      hardware=createOrbitalHardware(shot.site,shot.commissioned);stage.add(hardware.group);
+    if(previousSite!==shot.site||previousCommissioned!==shot.commissioned){
+      if(hardware){stage.remove(hardware.group);hardware.dispose();hardware=null;}
+      if(shot.site!=='phobos'||!shot.commissioned){
+        hardware=createOrbitalHardware(shot.site,shot.commissioned);stage.add(hardware.group);
+      }
       previousSite=shot.site;previousCommissioned=shot.commissioned;
       renderer.shadowMap.needsUpdate=true;
     }
     view.rotation.set(T.MathUtils.clamp(shot.pitch,-.32,.32),T.MathUtils.clamp(shot.yaw,-.55,.55),0,'YXZ');
     view.updateMatrixWorld();
     renderer.clear();
-    surface.draw(shot.site,view,seconds,rotorBank);
+    const phobosMode=shot.site==='phobos'?phobosView(shot):undefined;
+    surface.draw(shot.site,view,seconds,rotorBank,phobosMode);
     renderer.clearDepth();
-    const showBus=!shot.transfer;
+    const showBus=!shot.transfer&&phobosMode!=='anchor';
     if(stage.visible!==showBus){
       // Recenter only the light's shadow volume. Preserve the solar direction
       // when the video switches between the service bus and the tether tip.
       if(showBus)sun.target.position.set(.66,-.42,-3.3);else sun.target.position.set(0,.2,0);
-      sun.position.copy(sun.target.position).add(sunlightOffset);
+    }
+    // The solar direction is inertially fixed as the exterior mount turns.
+    // The transfer close-up has its own inspection light on the grapple.
+    const lightAngle=showBus?rotorBank:0;
+    sunInMount.copy(sunlightOffset).applyAxisAngle(spinAxis,lightAngle);
+    sun.position.copy(sun.target.position).add(sunInMount);
+    if(!Number.isFinite(lastShadowAngle)||Math.abs(lightAngle-lastShadowAngle)>.012){
+      lastShadowAngle=lightAngle;renderer.shadowMap.needsUpdate=true;
     }
     stage.visible=showBus;
     if(shot.transfer){
@@ -138,24 +150,43 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,clock=
   let active=true,visible=true,pending=0,previous:number|null=null,feed:Feed;
   let site:SiteId|undefined;
   const bank=createRotorBank();
+  const attitude=document.createElement('span');
+  attitude.className='orbital-attitude';attitude.hidden=true;
+  attitude.title='Camera pitch relative to the local horizontal';
+  host.appendChild(attitude);
+  let lastReadout=-Infinity,lastAttitude='';
+  function updateAttitude(shot:OrbitalShot,angle:number,now:number,changedMount:boolean){
+    const show=shot.commissioned&&shot.site!=='phobos'&&!shot.transfer;
+    if(!show||shot.site==='phobos'){attitude.hidden=true;return;}
+    if(!attitude.hidden&&!changedMount&&shot.playing&&now-lastReadout<160)return;
+    const elevation=boresightElevation(shot.site,angle,shot.yaw,shot.pitch)*180/Math.PI;
+    const body=opticalFrames[shot.site],limb=-Math.acos(body.radius/body.distance)*180/Math.PI;
+    const direction=Math.abs(elevation-limb)<3?'Limb':elevation>limb?'Spaceward':'Groundward';
+    const degrees=Math.round(elevation);
+    const label=direction+' · '+(degrees<0?'−':'+')+Math.abs(degrees)+'°';
+    if(lastAttitude!==label){attitude.textContent=label;lastAttitude=label;}
+    attitude.hidden=false;lastReadout=now;
+  }
   function schedule(){if(active&&visible&&!document.hidden&&!pending)pending=requestAnimationFrame(frame);}
   function frame(now:number){
     pending=0;
     if(!active||document.hidden||!visible){previous=null;return;}
     const current=read(),moving=current.playing;
-    if(site!==current.site){
+    const changedMount=site!==current.site;
+    if(changedMount){
       if(site!==undefined)clock.seconds=0;
       site=current.site;previous=null;
     }
-    if(moving&&previous!==null)clock.seconds+=Math.max(0,Math.min(.25,(now-previous)/1000));
+    if(moving&&previous!==null)clock.seconds+=Math.max(0,(now-previous)/1000);
     previous=moving?now:null;
     const rotorBank=bank(current,clock.seconds);
+    updateAttitude(current,rotorBank,now,changedMount);
     try{feed.render(current,clock.seconds,rotorBank);}
     catch(e){
       if(host.dataset.renderer!=='webgl')throw e;
       software();feed.render(current,clock.seconds,rotorBank);
     }
-    if(moving)schedule();
+    if(moving&&(current.site!=='phobos'||current.transfer))schedule();
   }
   function software(){
     feed?.dispose();host.dataset.renderer='software';host.dataset.surface='loading';
@@ -176,6 +207,6 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,clock=
   return {invalidate:schedule,dispose(){
     active=false;cancelAnimationFrame(pending);resize.disconnect();observer?.disconnect();
     document.removeEventListener('visibilitychange',restart);
-    feed.dispose();delete host.dataset.surface;delete host.dataset.renderer;
+    attitude.remove();feed.dispose();delete host.dataset.surface;delete host.dataset.renderer;
   }};
 }

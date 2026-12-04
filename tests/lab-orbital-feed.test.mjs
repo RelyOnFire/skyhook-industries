@@ -64,6 +64,24 @@ test('fast play reserves limited slots for different mounts and reports skipped 
   assert.equal(director.snapshot(2*TRANSFER_SHOT_MS).waiting,3);
 });
 
+test('a tracked delivery retains its final pose until the next local operation',()=>{
+  const director=new OrbitalFeedDirector();
+  const earlier=event(6,'phobos'),arrival=event(7,'phobos','arrival'),later=event(8,'phobos');
+  director.observe('one',[],'phobos',false,0);
+  director.setPlaying(true,0);
+  director.focus(arrival,'live',0);
+  director.observe('one',[earlier,arrival],'phobos',false,1);
+  assert.equal(director.snapshot(1).waiting,0);
+  const receipt=director.snapshot(TRANSFER_SHOT_MS);
+  assert.equal(receipt.event,arrival);
+  assert.equal(receipt.phase,'Cargo secured');
+  assert.equal(receipt.settled,true);
+  assert.equal(director.nextUpdateIn(TRANSFER_SHOT_MS),null);
+  director.observe('one',[earlier,arrival,later],'phobos',false,30000);
+  assert.equal(director.snapshot(30000).event,later);
+  assert.equal(director.progress(30000),0);
+});
+
 test('tug and mirror phases never show a simulated tether grapple',()=>{
   const director=new OrbitalFeedDirector(),cargo=event(1);
   const tug={...cargo,flight:{...cargo.flight,mode:'tug'}};
@@ -73,6 +91,19 @@ test('tug and mirror phases never show a simulated tether grapple',()=>{
   director.setPlaying(true,0);director.replay(mirrored,0);
   assert.match(director.snapshot(0).phase,/mirror/i);
   assert.equal(director.nextUpdateIn(0),Math.ceil(.58*TRANSFER_SHOT_MS));
+});
+
+test('a pinned Earth camera keeps a real pickup during a burst of tug flights',()=>{
+  const director=new OrbitalFeedDirector();
+  director.observe('one',[],'earth',false,0);
+  director.setPlaying(true,0);
+  const pickup=event(2);
+  const tugs=Array.from({length:18},(_,i)=>{
+    const e=event(3+i);
+    return {...e,flight:{...e.flight,mode:'tug'}};
+  });
+  director.observe('one',[event(1),pickup,...tugs],'earth',false,1);
+  assert.equal(director.snapshot(TRANSFER_SHOT_MS+1).event,pickup);
 });
 
 test('reloading the same save clears queued live shots and a replay reconstructed before any new event',()=>{

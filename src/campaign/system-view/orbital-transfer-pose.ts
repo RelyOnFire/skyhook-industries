@@ -66,9 +66,3 @@ export function transferPose(t:TransferView){
   eye.x+=free*4.2;eye.y-=free*.86;eye.z-=free*free*2.4;
   return {head,eye,pin,engaged:pin>=1-1e-8,yaw:-.24*toEye+.16*free,roll:.11*toEye-.12*free};
 }
-
-/** Counterrotation of the horizon as the freely rotating tip carries the
- * load past the camera. Phobos' fixed anchor has no rotovator sweep. */
-export function transferBank(t:TransferView,anchored:boolean){
-  return t.mode==='tether'&&!anchored?.43*blend(t.progress,.10,.95):0;
-}

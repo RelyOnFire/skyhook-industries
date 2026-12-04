@@ -1,7 +1,7 @@
 import type {Campaign,SiteId} from '../model.js';
 import {ROUTES,SITES,siteLocked} from '../model.js';
 import type {TrafficItem} from '../traffic.js';
-import {bodies,corridor,progress,plus,minus,magnitude,times,unit,projector,type Body,type Vec,type Projection} from './geometry.js';
+import {bodies,chaseFraming,corridor,phobosArms,progress,plus,minus,magnitude,times,projector,type Body,type Vec,type Projection} from './geometry.js';
 import {globePainter} from './globes.js';
 import {drawCraft} from './craft.js';
 import {createPlaybackClock} from './playback.js';
@@ -40,12 +40,14 @@ const orbits=([...SITES,'mars'] as const).map(id=>{
   return {id,orbit:samples(110,t=>plus(origin,[Math.cos(t*tau)*radius,0,Math.sin(t*tau)*radius])),
     track:samples(74,t=>tetherTrack(bodies[id],t*tau))};
 });
-const lanes=ROUTES.map(leg=>({...leg,line:samples(45,t=>corridor(leg.a,leg.b,t))}));
+const lanes=ROUTES.map(leg=>({...leg,line:samples(60,t=>corridor(leg.a,leg.b,t)),
+  tugLine:leg.a==='phobos'||leg.b==='phobos'?samples(45,t=>corridor(leg.a,leg.b,t,'tug')):undefined}));
 const mirrorLane=samples(40,t=>corridor('mercury','swarm',t));
 const beamStart=plus(bodies.sun.at,[.7,.12,.75]);
 const powerBeam=samples(32,t=>plus(beamStart,times(minus(bodies.mercury.at,beamStart),t)));
-const anchorAxis=unit(minus(bodies.phobos.at,bodies.mars.at));
-const anchor=samples(24,t=>plus(bodies.phobos.at,times(anchorAxis,bodies.phobos.r*(-2.7+5.95*t))));
+const anchorArms=Object.values(phobosArms).map(({root,tip})=>({
+  tip,line:samples(16,t=>plus(root,times(minus(tip,root),t)))
+}));
 
 export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
   const g=canvas.getContext('2d',{alpha:false});
@@ -75,8 +77,9 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
     const day=clock.sample(world?.id??null,world?.day??0,playing&&!motion.matches,daysPerSecond,now);
     const follow=target==='flight'?tracked:undefined,swarm=target==='swarm';
     const site=target==='system'||target==='flight'||target==='swarm'?null:target,wide=!follow&&!site&&!swarm;
-    const center:Vec=follow?corridor(follow.from,follow.to,progress(follow,day)):swarm?bodies.sun.at:site?bodies[site].at:[.05,0,-.65];
-    const span=(follow?1.35:swarm?3.8:site?Math.max(1.5,bodies[site].r*5.6):12.0)/camera.zoom;
+    const center:Vec=follow?corridor(follow.from,follow.to,progress(follow,day),follow.mode):swarm?bodies.sun.at:site?bodies[site].at:[.05,0,-.65];
+    const framing=follow?chaseFraming(center,follow.from,follow.to):undefined;
+    const span=(framing?framing.span:swarm?3.8:site?Math.max(1.5,bodies[site].r*5.6):12.0)/camera.zoom;
     const view=projector(w,h,center,span,camera.yaw,camera.pitch),p=view.project;
     const shown=visibleBodies(world);
     const surfaces=shown.map(id=>({point:p(bodies[id].at),r:bodies[id].r,aspect:id==='phobos'?.83:1}));
@@ -119,7 +122,7 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
     // Changes to inventories alone do not evict this layer.
     const key=[rw,rh,dpr,...center,span,camera.yaw,camera.pitch,surfaceRevision,target,
       world?.solar.unlocked,world?.solar.launchArray,world?.solar.powerLink,world?.belt.unlocked,
-      ...SITES.map(commissioned),route?.from,route?.to,tracked?.from,tracked?.to,tracked?.kind].join('/');
+      ...SITES.map(commissioned),route?.from,route?.to,tracked?.from,tracked?.to,tracked?.kind,tracked?.mode].join('/');
     if(baseKey!==key){
       baseKey=key;baseHits=[];baseLabels=[];
       if(base.width!==rw||base.height!==rh){base.width=rw;base.height=rh;}
@@ -163,11 +166,18 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
         if([leg.a,leg.b].some(id=>world?siteLocked(world,id):id==='mercury'||id==='ceres'))continue;
         const followed=tracked&&sameLeg(leg.a,leg.b,tracked.from,tracked.to);
         const planned=sameLeg(leg.a,leg.b,route?.from,route?.to);
-        path(plate,leg.line,followed?ink[tracked.kind]:planned?'#dca878':'#749fa67a',followed||planned?1.65:.8);
+        const useTugLane=followed?tracked.mode==='tug':!commissioned('phobos');
+        path(plate,useTugLane&&leg.tugLine?leg.tugLine:leg.line,followed?ink[tracked.kind]:planned?'#dca878':'#749fa67a',followed||planned?1.65:.8);
       }
       if(world?.solar.launchArray)path(plate,mirrorLane,'#e2bc728c',1);
       if(world?.solar.powerLink)path(plate,powerBeam,'#79c8b28a',1.4);
-      if(commissioned('phobos'))path(plate,anchor,'#f6c597',1.8);
+      if(commissioned('phobos'))for(const arm of anchorArms){
+        path(plate,arm.line,'#f6c597',wide?1.35:1.9);
+        const tip=p(arm.tip);
+        if(tip.visible&&!blocked(tip)){
+          plate.fillStyle='#ffddb7';plate.beginPath();plate.arc(tip.x,tip.y,wide?1.65:2.4,0,tau);plate.fill();
+        }
+      }
     }
     g.setTransform(1,0,0,1,0,0);g.drawImage(base,0,0);
     g.setTransform(dpr,0,0,dpr,0,0);
@@ -201,25 +211,28 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
         g.beginPath();corners.forEach((v,j)=>j?g.lineTo(v.x,v.y):g.moveTo(v.x,v.y));g.closePath();g.fill();g.stroke();
       }
     }
-    const flights=traffic.map(f=>{
-      const t=progress(f,day),at=corridor(f.from,f.to,t);
+    // Keep the terminal image until the receiving camera is ready to cut.
+    const visibleTraffic=follow&&!traffic.some(f=>f.id===follow.id)?[...traffic,follow]:traffic;
+    const flights=visibleTraffic.map(f=>{
+      const t=progress(f,day),at=corridor(f.from,f.to,t,f.mode);
       return {f,t,at,q:p(at)};
     }).filter(({q})=>q.visible&&inFrame(q.x,q.y,60)).sort((a,b)=>a.q.z-b.q.z);
     for(const {f,t,at,q} of flights){
-      const chosen=f.id===tracked?.id;
-      if(!(follow&&chosen)&&blocked(q))continue;
-      if(follow&&chosen){
-        const dir=minus(corridor(f.from,f.to,Math.min(1,t+.01)),corridor(f.from,f.to,Math.max(0,t-.01)));
+      const chosen=f.id===tracked?.id,occluded=blocked(q);
+      if(occluded&&!(follow&&chosen))continue;
+      if(follow&&chosen&&framing){
+        const dir=minus(corridor(f.from,f.to,Math.min(1,t+.01),f.mode),corridor(f.from,f.to,Math.max(0,t-.01),f.mode));
         // The tracking camera is centred on the rigid vehicle. Changing the
         // origin along the route doesn't change the projection of its mesh.
-        const heading=Math.atan2(dir[2],dir[0]),size=.20,bound=size*2.25;
+        const heading=Math.atan2(dir[2],dir[0]),size=framing.size,bound=size*2.25;
         const radius=bound*q.scale/(1-bound/(span*2.15));
         const left=Math.max(0,Math.floor((q.x-radius-1)*dpr)),top=Math.max(0,Math.floor((q.y-radius-1)*dpr));
         const right=Math.min(rw,Math.ceil((q.x+radius+1)*dpr)),bottom=Math.min(rh,Math.ceil((q.y+radius+1)*dpr));
         // Repaint before the outermost detail turns by a quarter of a device pixel.
-        const key=[rw,rh,dpr,span,camera.yaw,camera.pitch,Math.round(heading*radius*dpr*4),f.kind,f.mode].join('/');
+        const key=[rw,rh,dpr,span,camera.yaw,camera.pitch,Math.round(heading*radius*dpr*4),Math.round(radius*dpr*4),f.kind,f.mode].join('/');
+        const projectedSize=size*q.scale;
         const ctx=hull.getContext('2d');
-        if(ctx){
+        if(!occluded&&projectedSize>=.5&&ctx){
           if(hullKey!==key){
             hullKey=key;
             hull.width=right-left;hull.height=bottom-top;
@@ -227,7 +240,19 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
             drawCraft(ctx,view,at,size,heading,f);
           }
           g.drawImage(hull,left/dpr,top/dpr,hull.width/dpr,hull.height/dpr);
-        }else drawCraft(g,view,at,size,heading,f);
+        }else if(!occluded&&projectedSize>=.5)drawCraft(g,view,at,size,heading,f);
+        if(projectedSize<12||occluded){
+          // Track its position through a limb occultation without painting
+          // a foreground vehicle over the planet.
+          const gap=13,tip=4;
+          g.save();g.globalAlpha=occluded?.5:Math.min(1,(12-projectedSize)/6);
+          g.strokeStyle='#c1d9e7b5';g.lineWidth=.85;g.beginPath();
+          for(const sx of [-1,1])for(const sy of [-1,1]){
+            const x=q.x+sx*gap,y=q.y+sy*gap;
+            g.moveTo(x-sx*tip,y);g.lineTo(x,y);g.lineTo(x,y-sy*tip);
+          }
+          g.stroke();g.restore();
+        }
       }else{
         g.save();g.translate(q.x,q.y);g.rotate(Math.PI/4);g.fillStyle=ink[f.kind];const n=chosen?7:4;
         g.fillRect(-n/2,-n/2,n,n);

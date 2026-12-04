@@ -11,14 +11,16 @@ interface FeedOptions{
   site:SiteId;
   followNetwork:boolean;
   playing:boolean;
+  trackedArrival?:OrbitalEvent;
+  replayTrackedArrival?:boolean;
   viewport?:RefObject<HTMLElement|null>;
 }
 
 function unchanged(a:FeedSnapshot,b:FeedSnapshot){
-  return a.event===b.event&&a.source===b.source&&a.phase===b.phase&&a.waiting===b.waiting&&a.skipped===b.skipped;
+  return a.event===b.event&&a.source===b.source&&a.phase===b.phase&&a.waiting===b.waiting&&a.skipped===b.skipped&&a.settled===b.settled;
 }
 
-export function useOrbitalFeed({worldId,events,site,followNetwork,playing,viewport}:FeedOptions){
+export function useOrbitalFeed({worldId,events,site,followNetwork,playing,viewport,trackedArrival,replayTrackedArrival}:FeedOptions){
   const [director]=useState(()=>new OrbitalFeedDirector());
   const [snapshot,setSnapshot]=useState(()=>director.snapshot(0));
   const timer=useRef<number|undefined>(undefined), inView=useRef(true);
@@ -38,6 +40,14 @@ export function useOrbitalFeed({worldId,events,site,followNetwork,playing,viewpo
     director.observe(worldId,events,site,followNetwork,performance.now());
     refresh();
   },[director,events,site,worldId,followNetwork,playing,refresh]);
+
+  const focus=useCallback((event:OrbitalEvent,source:'live'|'replay')=>{
+    director.focus(event,source,performance.now());
+    refresh();
+  },[director,refresh]);
+  useLayoutEffect(()=>{
+    if(trackedArrival)focus(trackedArrival,replayTrackedArrival?'replay':'live');
+  },[trackedArrival,replayTrackedArrival,focus]);
 
   useLayoutEffect(()=>{
     const element=viewport?.current;
@@ -59,5 +69,5 @@ export function useOrbitalFeed({worldId,events,site,followNetwork,playing,viewpo
     director.replay(event,performance.now());
     refresh();
   },[director,refresh]);
-  return {...snapshot,progress,replay};
+  return {...snapshot,progress,replay,focus};
 }

@@ -1,15 +1,10 @@
 import * as T from 'three';
 import type {SiteId} from '../model.js';
-import {loadPhobosImage,phobosFraming} from './phobos-optics.js';
+import {createPhobosCameraPlate} from './phobos-webgl.js';
+import type {PhobosView} from './phobos-optics.js';
 
-// Representative camera orbits, in kilometres. Campaign transport uses its own clock.
-// Phobos has a separate anchor-facing optical assembly.
-const frames = {
-  earth:   {body:'earth', radius:6371, distance:6761, latitude:16.5, longitude:-79.5, period:5540},
-  moon:    {body:'moon', radius:1737.4, distance:1937.4, latitude:4, longitude:148.36, period:7650},
-  mercury: {body:'mercury', radius:2439.7, distance:2760, latitude:7, longitude:-41, period:6140},
-  ceres:   {body:'ceres', radius:469.7, distance:565, latitude:4, longitude:80, period:10750},
-} as const;
+import {mountingPitch,mountingRoll,opticalFrames as frames} from './rotor-bank.js';
+
 const rad=Math.PI/180;
 
 const vertexShader=`
@@ -26,7 +21,7 @@ varying vec2 screen;
 uniform vec2 lens,photoLens;
 uniform mat3 basis,geographic,photoView,track;
 uniform vec3 sun,neutral,loaded;
-uniform float height,earth,photoReady;
+uniform float height,earth,photoReady,photoExposure;
 uniform sampler2D surface,clouds,regional,photoMap;
 const float pi=3.14159265359;
 vec2 coordinates(vec3 n){
@@ -46,7 +41,7 @@ vec4 opticalPlate(vec3 direction){
   vec3 original=photoView*direction;
   vec2 uv=.5+.5*original.xy/(max(.0001,-original.z)*photoLens);
   vec2 margins=min(uv,1.-uv);
-  float within=smoothstep(0.,.043,min(margins.x,margins.y))*step(.0001,-original.z);
+  float within=smoothstep(0.,.24,min(margins.x,margins.y))*step(.0001,-original.z)*photoExposure;
   return vec4(texture2D(photoMap,clamp(uv,0.,1.)).rgb,within);
 }
 void main(){
@@ -68,13 +63,18 @@ void main(){
         float cloudRadius=1.+7./6371.;
         vec3 nc=normalize(eye+ray*(along-sqrt(max(0.,cloudRadius*cloudRadius-impact*impact))));
         vec2 cuv=coordinates(nc);
-        float cloud=smoothstep(.12,.89,texture2D(clouds,cuv).r)*loaded.y;
+        float fine=texture2D(clouds,fract(cuv*6.7+vec2(.2,.71))).r+
+          .45*texture2D(clouds,fract(cuv*27.+vec2(.24,.09))).r;
+        float coverage=texture2D(clouds,cuv).r*(.7+1.15*fine);
+        float cloud=smoothstep(.08,.75,coverage)*loaded.y;
         float shadow=texture2D(clouds,cuv+vec2(.00045,.00028)).r*loaded.y;
         ground*=1.-.24*shadow;
         // The ocean is darker and bluer than the land in the regional Blue Marble image.
         float water=smoothstep(.012,.14,albedo.b-albedo.r)*smoothstep(.48,.95,albedo.b/max(.01,albedo.g));
         vec3 halfVector=normalize(sun-ray);
         float glint=pow(max(0.,dot(n,halfVector)),105.)*water*lit;
+        float ocean=clamp((pow(albedo.b,1./2.2)-pow(albedo.r,1./2.2)-.015)*14.,0.,1.);
+        ground+=vec3(.009,.025,.061)*ocean*(.42+.58*lit);
         ground+=vec3(.51,.46,.39)*glint;
         ground=mix(ground,vec3(.89,.94,1.)*(.30+1.04*lit),cloud*.91);
         vec3 haze=mix(vec3(.12,.26,.45),vec3(.21,.46,.77),lit);
@@ -120,7 +120,7 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
   placeholder.needsUpdate=true;
   const uniforms={
     lens:{value:new T.Vector2()},photoLens:{value:new T.Vector2()},basis:{value:new T.Matrix3()},geographic:{value:new T.Matrix3()},
-    photoView:{value:new T.Matrix3()},track:{value:new T.Matrix3()},photoReady:{value:0},photoMap:{value:placeholder as T.Texture},
+    photoView:{value:new T.Matrix3()},track:{value:new T.Matrix3()},photoReady:{value:0},photoExposure:{value:1},photoMap:{value:placeholder as T.Texture},
     sun:{value:new T.Vector3(-.72,.64,.34).normalize()},neutral:{value:new T.Color()},
     loaded:{value:new T.Vector3()},height:{value:1},earth:{value:0},
     surface:{value:placeholder as T.Texture},clouds:{value:placeholder as T.Texture},regional:{value:placeholder as T.Texture},
@@ -128,16 +128,7 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
   const shader=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false});
   const quad=new T.Mesh(geometry,shader);quad.frustumCulled=false;scene.add(quad);
   const loader=new T.TextureLoader(),maps:T.Texture[]=[];
-  const phobosScene=new T.Scene(),phobosCamera=new T.OrthographicCamera(-1,1,1,-1,.1,2);
-  phobosScene.background=new T.Color(0);
-  const phobosMaterial=new T.MeshBasicMaterial({toneMapped:false,transparent:true});
-  const phobosFace=new T.Mesh(geometry,phobosMaterial);
-  phobosFace.position.z=-1;phobosScene.add(phobosFace);
-  let phobosImage:HTMLImageElement|null=null;
-  function releasePhobos(){
-    if(phobosImage){phobosImage.onload=phobosImage.onerror=null;phobosImage.removeAttribute('src');phobosImage=null;}
-    phobosMaterial.map=null;phobosFace.visible=false;
-  }
+  let phobos:ReturnType<typeof createPhobosCameraPlate>|undefined;
   let generation=0,site:SiteId|undefined,disposed=false;
   const rotor=new T.Matrix4(),tilt=new T.Matrix4(),pan=new T.Matrix4(),baseGeo=new T.Matrix4(),geo=new T.Matrix4();
   const geographicTurn=new T.Matrix4(),original=new T.Matrix4(),euler=new T.Euler(0,0,0,'YXZ');
@@ -146,16 +137,13 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
     const token=++generation;
     uniforms.surface.value=uniforms.clouds.value=uniforms.regional.value=placeholder;
     uniforms.photoMap.value=placeholder;uniforms.photoReady.value=0;
-    releasePhobos();
+    phobos?.dispose();phobos=undefined;
     maps.forEach(t=>t.dispose());maps.length=0;
     host.dataset.surface='loading';
     if(next==='phobos'){
-      phobosImage=loadPhobosImage(image=>{
-        if(disposed||generation!==token)return;
-        const texture=new T.Texture(image);texture.colorSpace=T.SRGBColorSpace;texture.needsUpdate=true;
-        maps.push(texture);phobosMaterial.map=texture;phobosMaterial.needsUpdate=true;
-        phobosFace.visible=true;host.dataset.surface='ready';invalidate();
-      },()=>{if(!disposed&&generation===token){host.dataset.surface='unavailable';invalidate();}});
+      phobos=createPhobosCameraPlate(ready=>{
+        if(!disposed&&generation===token){host.dataset.surface=ready?'ready':'unavailable';invalidate();}
+      });
       return;
     }
     const frame=frames[next],earth=next==='earth',photographic=earth||next==='moon';
@@ -196,29 +184,23 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
     load('surface',frame.body+'.webp',0);
     if(earth){load('regional','earth-launch-atlantic.webp',2);load('clouds','earth-clouds.webp',1);}
   }
-  return {draw(next:SiteId,view:T.PerspectiveCamera,seconds:number,rotorBank=0){
+  return {draw(next:SiteId,view:T.PerspectiveCamera,seconds:number,rotorBank=0,mode:PhobosView='survey'){
     if(site!==next)select(next);
     if(next==='phobos'){
-      // In height-normalised coordinates the shared optical size is unchanged
-      // between this WebGL pass and the Canvas2D fallback.
       const zoom=Math.tan(27*rad)/Math.tan(view.fov*rad*.5);
-      const {x,y,diameter}=phobosFraming(view.aspect,1,zoom,view.rotation.y,view.rotation.x,seconds);
-      phobosFace.position.set(x*2/view.aspect-1,1-2*y,-1);
-      phobosFace.scale.set(diameter/view.aspect,diameter,1);
-      renderer.render(phobosScene,phobosCamera);
+      phobos?.draw(renderer,view.aspect,zoom,view.rotation.y,view.rotation.x,mode);
       return;
     }
     const frame=frames[next];
-    const dip=Math.acos(frame.radius/frame.distance);
+    const gate=Math.max(0,1-Math.abs(Math.atan2(Math.sin(rotorBank),Math.cos(rotorBank)))/.50);
+    uniforms.photoExposure.value=gate*gate*(3-2*gate);
     // Holding the camera on a limb lets terrain transit below the mounting plate.
     const photoHalf=Math.tan(27*rad)*1.07*Math.max(1,view.aspect/1.6);
-    const depression=next==='earth'||next==='moon'?Math.atan(.376*photoHalf):.15;
-    const bank=next==='earth'?-.16:next==='moon'?.20:-.115;
-    euler.set(-dip-depression,-.055,bank,'YXZ');
+    euler.set(mountingPitch(next),-.055,mountingRoll(next),'YXZ');
     uniforms.photoLens.value.set(1.6*photoHalf,photoHalf);
     uniforms.photoView.value.setFromMatrix4(original.makeRotationFromEuler(euler).transpose());
     tilt.makeRotationFromEuler(euler);
-    uniforms.basis.value.setFromMatrix4(pan.multiplyMatrices(tilt,view.matrixWorld).multiply(rotor.makeRotationZ(rotorBank)));
+    uniforms.basis.value.setFromMatrix4(pan.multiplyMatrices(tilt,rotor.makeRotationX(-rotorBank)).multiply(view.matrixWorld));
     geographicTurn.makeRotationX(-seconds*2*Math.PI/frame.period);
     uniforms.track.value.setFromMatrix4(geographicTurn);
     geo.multiplyMatrices(baseGeo,geographicTurn);
@@ -226,5 +208,5 @@ export function createOrbitalSurface(renderer:T.WebGLRenderer,host:HTMLElement,i
     const half=Math.tan(view.fov*rad*.5);
     uniforms.lens.value.set(half*view.aspect,half);
     renderer.render(scene,screenCamera);
-  },dispose(){disposed=true;releasePhobos();phobosMaterial.dispose();maps.forEach(t=>t.dispose());placeholder.dispose();shader.dispose();geometry.dispose();}};
+  },dispose(){disposed=true;phobos?.dispose();maps.forEach(t=>t.dispose());placeholder.dispose();shader.dispose();geometry.dispose();}};
 }

@@ -9,7 +9,9 @@ import re
 import subprocess
 import threading
 from playwright.sync_api import sync_playwright, expect
-from campaign_orbital_traffic import verify_live_traffic, check_phobos_landscape
+from campaign_orbital_traffic import (
+    backdrop_motion, check_phobos_landscape, verify_live_traffic, verify_pickup_and_tracking,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -68,6 +70,12 @@ def main():
         Object.assign(handoff.ports.moon,{level:3,materialsT:50,equipmentT:12});
         handoff.fuelT=200;
         const service=addService(handoff,'moon','earth',6,'tether','materials',3650);
+        const earthPickup=addService(handoff,'earth','moon',7,'tether','equipment',3650);
+        const port={...handoff,ports:{...handoff.ports,phobos:{...handoff.ports.phobos,level:3}}};
+        const tracked=dispatch(port,'earth','phobos',3,'tether','equipment');
+        // A second manifest reaches the same port at the same instant.
+        const paired=dispatch(tracked,'earth','phobos',1,'tug','materials');
+        const trackedArrival=advance(paired,Math.ceil(paired.flights[0].arrival)-1-paired.day);
         const tug=dispatch(handoff,'earth','phobos',3,'tug','equipment');
         const nearArrival=advance(tug,Math.floor(tug.flights[0].arrival)-tug.day);
         const mature=validateCampaign(JSON.parse(readFileSync('tests/fixtures/campaign-v5.json','utf8')).state);
@@ -78,7 +86,8 @@ def main():
         console.log(JSON.stringify({
             cargo:JSON.parse(exportCampaign(world)), mirrors:JSON.parse(exportCampaign(mature)),
             late:JSON.parse(exportCampaign(late)), handoff:JSON.parse(exportCampaign(handoff)),
-            service:JSON.parse(exportCampaign(service)), nearArrival:JSON.parse(exportCampaign(nearArrival))
+            service:JSON.parse(exportCampaign(service)), nearArrival:JSON.parse(exportCampaign(nearArrival)),
+            earthPickup:JSON.parse(exportCampaign(earthPickup)),trackedArrival:JSON.parse(exportCampaign(trackedArrival))
         }));
     """], cwd=ROOT, text=True, capture_output=True, check=True)
     fixtures = json.loads(prepared.stdout)
@@ -311,24 +320,38 @@ def main():
             base = canvas.screenshot(path=str(out / f'orbital-earth-{graphics}-expanded.png'))
             earth.press('ArrowRight')
             assert canvas.screenshot() != base, 'Camera failed to respond to a keyboard pan'
+            dialog.get_by_role('button', name='Reset angle', exact=True).click()
+            speed = dialog.get_by_label('Rotor speed', exact=True)
+            expect(speed).to_have_value('24')
+            speed.select_option('1')
+            expect(speed).to_have_value('1')
+            speed.select_option('24')
+            first = canvas.screenshot()
             dialog.get_by_role('button', name='Play camera', exact=True).click()
             pause = dialog.get_by_role('button', name='Pause camera', exact=True)
             expect(pause).to_be_visible()
-            first = canvas.screenshot()
-            camera.wait_for_timeout(380)
-            assert canvas.screenshot() != first, 'Local orbital preview failed to animate'
+            camera.wait_for_timeout(2600)
             pause.click()
             expect(dialog.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
             still = canvas.screenshot()
+            swing = backdrop_motion(camera, first, still)
+            assert swing['changed'] > .10 and swing['mean'] > 3, f'Earth horizon barely moves at viewing speed: {swing}'
             camera.wait_for_timeout(200)
             assert canvas.screenshot() == still, 'Paused orbital preview still moves'
             target.select_option('phobos')
             phobos = surface(dialog, 'Phobos', graphics)
             photo = phobos.locator('canvas').screenshot(path=str(out / f'orbital-phobos-{graphics}-{width}.png'))
+            expect(speed).to_have_count(0)
             assert photo != still, 'Earth and Phobos should have different surfaces'
             # The old view showed Mars alone. A different picture is insufficient.
-            landscape = check_phobos_landscape(camera.screenshot(), camera, width, height)
+            landscape = check_phobos_landscape(camera.screenshot(), camera, width, height, bool(fleet['ports']['phobos']['level']))
             report.setdefault('phobos_landscape', {})[graphics] = landscape
+            dialog.get_by_role('button', name='Play camera', exact=True).click()
+            camera.wait_for_timeout(1300)
+            dialog.get_by_role('button', name='Pause camera', exact=True).click()
+            fixed = backdrop_motion(camera, photo, phobos.locator('canvas').screenshot())
+            assert fixed['changed'] < .025 and fixed['mean'] < 1, f'Phobos turns relative to the anchor: {fixed}'
+            report.setdefault('orbital_motion', {})[graphics] = {'earth': swing, 'phobos': fixed}
             assert not dialog.evaluate('e => e.scrollWidth > e.clientWidth+1')
             assert not camera.evaluate('document.documentElement.scrollWidth > innerWidth+1')
             if graphics == 'webgl':
@@ -349,7 +372,8 @@ def main():
                 camera.get_by_role('button', name='Play simulation', exact=True).click()
                 expect(camera.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
                 camera.get_by_role('button', name='Pause simulation', exact=True).click()
-                view = surface(camera, 'Phobos', graphics).locator('canvas')
+                target.select_option('earth')
+                view = surface(camera, 'Earth', graphics).locator('canvas')
                 camera.get_by_role('button', name='Play camera', exact=True).click()
                 first = view.screenshot()
                 camera.wait_for_timeout(380)
@@ -388,6 +412,8 @@ def main():
             try:
                 verify_live_traffic(browser, import_world, records, out, report)
                 done('Real manual, scheduled and arriving freight drives the orbital camera, including complete transfers inside one fast campaign tick')
+                verify_pickup_and_tracking(browser, import_world, records, out, report)
+                done('The pinned Earth camera shows a real pickup and a tracked Phobos delivery continues at the correct terminal')
                 if args.operations_only:
                     assert not report['errors'], report['errors']
                     report['status'] = 'passed'
