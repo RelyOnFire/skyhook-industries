@@ -42,8 +42,9 @@ export function earthTipFrame(seconds:number, relativePhase:number, design:Camer
   const armPitch = Math.atan2(dot(arm,forward),dot(arm,up));
   const radius = magnitude(eye);
   const latitude = Math.asin(up[1]) / radians, longitude = Math.atan2(-up[2],up[0]) / radians;
-  // Daylight at the reference Atlantic pass, fixed in inertial space.
-  const sunLon = (-52 * radians) - siderealRate*seconds, sunLat = 14*radians;
+  // Approximate subsolar point of the 10 September 2026 17:30 UTC Atlantic
+  // observation. The Sun stays inertially fixed during the illustrated pass.
+  const sunLon = (-83.2 * radians) - siderealRate*seconds, sunLat = 5.2*radians;
   const sun:Vec = [Math.cos(sunLat)*Math.cos(sunLon),Math.sin(sunLat),-Math.cos(sunLat)*Math.sin(sunLon)];
   const aft = times(forward,-1);
   return {hub,tip,opposite,up,right,aft,latitude,longitude,height:radius / earthRadiusKm,
