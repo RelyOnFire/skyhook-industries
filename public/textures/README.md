@@ -72,3 +72,22 @@ layers. Their pose, size and appearance are illustrative; measured flight
 positions and the altitude readout come from the Earth simulation.
 
 The homepage uses a 1536 × 768 derivative of the Earth and cloud maps credited above. Rebuild it with `node scripts/prepare-overview-earth.mjs`.
+
+The onboard orbital camera uses NASA astronaut photograph **ISS047-E-069406**,
+20 April 2016, by the Expedition 47 crew aboard the International Space Station.
+The Bahamas, Cuba and the Florida peninsula are visible in this southward view.
+[NASA image record](https://images.nasa.gov/details/iss047e069406) ·
+[original 4928 × 3280 JPEG](https://images-assets.nasa.gov/image/iss047e069406/iss047e069406~orig.jpg).
+`python scripts/prepare-orbital-plates.py` builds the 3200 × 2000 optical plate
+at `public/expeditions/orbit/earth.webp`. Empty space above the photographed
+limb is extended and the lower frame cropped. The Moon camera frames the actual
+far-side horizon and Leonov crater photographed during Apollo 16 in April 1972.
+NASA JSC, **AS16-118-18964** ·
+[NASA image record](https://images.nasa.gov/details/as16-118-18964) ·
+[original 4123 × 4123 scan](https://images-assets.nasa.gov/image/as16-118-18964/as16-118-18964~orig.jpg).
+The same script projects the credited Mercury, Ceres and Mars maps into fixed-lens plates
+for the software camera. At Phobos the disc in the sky is Mars, viewed from a
+representative 9376 km planetocentric distance. Optics, light and camera motion
+are illustrative. The exterior bus and commissioned tether hardware are
+original 3D models. `scripts/render-orbital-hardware.py` renders transparent
+software layers from those same meshes, materials and equipment markings.

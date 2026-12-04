@@ -17,6 +17,7 @@
     "src/campaign/supply.ts",
     "src/campaign/earth-launch-motion.ts",
     "src/campaign/capture/pass.ts",
+    "src/campaign/system-view/playback.ts",
     "src/campaign/capture/ride.ts",
     "src/campaign/lunar-launch-motion.ts",
     "src/campaign/LunarLauncher.ts",

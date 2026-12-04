@@ -7,8 +7,8 @@ import './system-view.css';
 
 const number=(n:number)=>n.toLocaleString('en-US',{maximumFractionDigits:1});
 type Props={world:Campaign|null;selected:SiteId;onSelect:(site:SiteId)=>void;traffic:TrafficItem[];tracked:TrafficId|null;
-  onTrack?:(id:TrafficId|null)=>void;route?:Scene['route'];onChart:()=>void};
-export default function SystemView({world,selected,onSelect,traffic,tracked,onTrack,route,onChart}:Props){
+  onTrack?:(id:TrafficId|null)=>void;route?:Scene['route'];onChart:()=>void;playing:boolean;daysPerSecond:number;onOrbital:(site:SiteId)=>void};
+export default function SystemView({world,selected,onSelect,traffic,tracked,onTrack,route,onChart,playing,daysPerSecond,onOrbital}:Props){
   const [target,setTarget]=useState<Target>(tracked?'flight':'system'),[camera,setCamera]=useState({...home});
   const [expanded,setExpanded]=useState(false),[failed,setFailed]=useState(false);
   const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDialogElement>(null),expandButton=useRef<HTMLButtonElement>(null);
@@ -19,8 +19,8 @@ export default function SystemView({world,selected,onSelect,traffic,tracked,onTr
   const swarm=effective==='swarm';
   const site=effective==='system'||effective==='flight'||swarm?null:effective;
   const visible=SITES.filter(id=>id!=='ceres'||world?.solar.powerLink);
-  const scene=useRef<Scene>({world,target:effective,traffic,tracked:item,route,camera});
-  scene.current={world,target:effective,traffic,tracked:item,route,camera};
+  const scene=useRef<Scene>({world,target:effective,traffic,tracked:item,route,camera,playing,daysPerSecond});
+  scene.current={world,target:effective,traffic,tracked:item,route,camera,playing,daysPerSecond};
   // Tracking from the traffic board enters the same camera as selecting that manifest here.
   useEffect(()=>{if(tracked){setTarget('flight');setCamera({...home});}},[tracked]);
   useEffect(()=>{
@@ -32,7 +32,7 @@ export default function SystemView({world,selected,onSelect,traffic,tracked,onTr
     try{painter.current=createSystemCamera(canvas.current,()=>scene.current);setFailed(false);}catch{setFailed(true);}
     return()=>{painter.current?.dispose();painter.current=null;};
   },[expanded]);
-  useEffect(()=>{painter.current?.invalidate();},[world,effective,tracked,route?.from,route?.to,camera]);
+  useEffect(()=>{painter.current?.invalidate();},[world,effective,tracked,route?.from,route?.to,camera,playing,daysPerSecond]);
   useEffect(()=>{
     if(expanded&&!dialog.current?.open)dialog.current?.showModal();
   },[expanded]);
@@ -74,7 +74,7 @@ export default function SystemView({world,selected,onSelect,traffic,tracked,onTr
         <optgroup label="Outposts">{visible.map(id=><option key={id} value={id}>{SITE[id].name}</option>)}</optgroup>
         {traffic.length>0&&<optgroup label="Flights in transit">{traffic.map(f=><option key={f.id} value={f.id}>{f.label} · {f.fromName} → {f.toName}</option>)}</optgroup>}
       </select></label>
-      <div className="system-tools"><button type="button" aria-label="Zoom out" title="Zoom out" disabled={camera.zoom<=.7} onClick={()=>zoom(1/1.25)}>−</button><button type="button" aria-label="Zoom in" title="Zoom in" disabled={camera.zoom>=2.15} onClick={()=>zoom(1.25)}>+</button><button type="button" onClick={()=>setCamera({...home})}>Reset angle</button>
+      <div className="system-tools"><button type="button" className="onboard-shortcut" onClick={()=>onOrbital(site??current?.from??'earth')}>Onboard view</button><button type="button" aria-label="Zoom out" title="Zoom out" disabled={camera.zoom<=.7} onClick={()=>zoom(1/1.25)}>−</button><button type="button" aria-label="Zoom in" title="Zoom in" disabled={camera.zoom>=2.15} onClick={()=>zoom(1.25)}>+</button><button type="button" onClick={()=>setCamera({...home})}>Reset angle</button>
       <button ref={expanded?undefined:expandButton} type="button" onClick={()=>expanded?dialog.current?.close():setExpanded(true)}>{expanded?'Close expanded view':'Expand'}</button></div>
     </div>
     <div className="system-frame">

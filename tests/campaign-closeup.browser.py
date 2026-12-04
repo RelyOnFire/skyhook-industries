@@ -34,9 +34,10 @@ RECORDS = """async () => {
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable')
+    parser.add_argument('--orbital-only', action='store_true', help='Run the orbital camera and network playback regressions')
     parser.add_argument('--origin', help='Check a published branch in an isolated browser profile')
     args = parser.parse_args()
-    out = ROOT / 'qa/browser/campaign-closeup'
+    out = ROOT / 'qa/browser' / ('orbital-camera' if args.orbital_only else 'campaign-closeup')
     out.mkdir(parents=True, exist_ok=True)
     server = None
     if args.origin:
@@ -62,7 +63,13 @@ def main():
         world=dispatch(world,'earth','phobos',3,'tether','materials');
         const mature=validateCampaign(JSON.parse(readFileSync('tests/fixtures/campaign-v5.json','utf8')).state);
         mature.id='closeup-mirrors';mature.name='Mirror route exclusion';
-        console.log(JSON.stringify({cargo:JSON.parse(exportCampaign(world)),mirrors:JSON.parse(exportCampaign(mature))}));
+        // Recreate the reported late-game workload using real scheduled services and production.
+        const late=advance(mature,53201-mature.day);
+        late.id='camera-playback-fixture';late.name='Orbital camera rehearsal';
+        console.log(JSON.stringify({
+            cargo:JSON.parse(exportCampaign(world)), mirrors:JSON.parse(exportCampaign(mature)),
+            late:JSON.parse(exportCampaign(late))
+        }));
     """], cwd=ROOT, text=True, capture_output=True, check=True)
     fixtures = json.loads(prepared.stdout)
     for name, envelope in fixtures.items():
@@ -114,6 +121,233 @@ def main():
         expect(dialog.locator('.departure-header')).to_contain_text(re.compile(rf'Flight {flight}\b', re.I))
         return dialog, trigger
 
+    def sample_overview(canvas, duration_ms):
+        # Record projected line, marker and vehicle positions actually issued to the
+        # visible canvas. Reading back GPU pixels on each frame stalls software GPUs.
+        return canvas.evaluate("""async (source, duration) => {
+            const ctx = source.getContext('2d');
+            const clock = document.querySelector('[data-testid="campaign-day"]');
+            const commands = ['moveTo', 'lineTo', 'fillRect', 'translate', 'rotate'];
+            const frames = [];
+            for (const [index, command] of commands.entries()) {
+                const original = ctx[command];
+                ctx[command] = function(...args) {
+                    const time = document.timeline.currentTime;
+                    let frame = frames.at(-1);
+                    if (!frame || frame.time !== time) {
+                        frame = {time, day:clock.textContent, hash:2166136261};
+                        frames.push(frame);
+                    }
+                    frame.hash = Math.imul(frame.hash ^ index, 16777619);
+                    for (const value of args) {
+                        frame.hash = Math.imul(frame.hash ^ Math.round(value * 100), 16777619);
+                    }
+                    return original.apply(this, args);
+                };
+            }
+            try {
+                await new Promise(resolve => setTimeout(resolve, duration));
+            } finally {
+                for (const command of commands) delete ctx[command];
+            }
+            const days = new Map();
+            let changed = 0;
+            for (const [i, frame] of frames.entries()) {
+                if (!days.has(frame.day)) days.set(frame.day, new Set());
+                days.get(frame.day).add(frame.hash);
+                if (i && frame.hash !== frames[i-1].hash) changed++;
+            }
+            return {frames:frames.length, changed_frames:changed,
+                distinct_frames_per_day:Object.fromEntries([...days].map(([d, poses]) => [d, poses.size]))};
+        }""", duration_ms)
+
+    def measure_paint_intervals(canvas, duration_ms):
+        # Record the frames in which the map itself draws. No pixel readback or
+        # forced GPU synchronization during this independent timing window.
+        return canvas.evaluate("""async (source, duration) => {
+            const ctx = source.getContext('2d');
+            const original = ctx.drawImage, times = [];
+            ctx.drawImage = function(...args) {
+                const frame = document.timeline.currentTime;
+                if (frame !== times.at(-1)) times.push(frame);
+                return original.apply(this, args);
+            };
+            const start = performance.now();
+            try {
+                await new Promise(resolve => setTimeout(resolve, duration));
+            } finally {
+                delete ctx.drawImage;
+            }
+            const elapsed = performance.now() - start;
+            const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+            const at = q => gaps.length ? +gaps[Math.floor(q * (gaps.length-1))].toFixed(1) : null;
+            return {frames:times.length, elapsed_ms:Math.round(elapsed),
+                frames_per_sec:+(1000 * times.length / elapsed).toFixed(1),
+                median_ms:at(.5), p95_ms:at(.95)};
+        }""", duration_ms)
+
+    def verify_playback(page, key):
+        overview = page.locator('.system-frame canvas')
+        overview.scroll_into_view_if_needed()
+        page.wait_for_load_state('networkidle')
+        clock = page.get_by_test_id('campaign-day')
+        before_day = clock.text_content()
+        page.get_by_role('button', name='Play simulation', exact=True).click()
+        overview.scroll_into_view_if_needed()
+        played = sample_overview(overview, 2350)
+        painting = measure_paint_intervals(overview, 2400)
+        page.get_by_role('button', name='Pause simulation', exact=True).click()
+        expect(page.get_by_role('button', name='Play simulation', exact=True)).to_be_visible()
+        overview.scroll_into_view_if_needed()
+        page.wait_for_load_state('networkidle')
+        page.evaluate('() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))')
+        frozen = sample_overview(overview, 420)
+        report.setdefault('overview_playback', {})[key] = {'playing': played, 'paint_intervals': painting, 'paused': frozen}
+        print('PACING', key, json.dumps(painting), 'GEOMETRY', json.dumps(played), flush=True)
+        assert clock.text_content() != before_day, f'Campaign clock never advanced: {played}'
+        assert max(played['distinct_frames_per_day'].values(), default=0) >= 3, f'No sustained movement between campaign ticks: {played}'
+        assert frozen['changed_frames'] == 0, f'Paused overview still moves: {frozen}'
+
+    def verify_default_renderer(browser):
+        context = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
+        natural = context.new_page()
+        natural.on('pageerror', lambda error: report['errors'].append(str(error)))
+        try:
+            natural.goto(origin + '/lab/campaign/?view=orbital&site=earth', wait_until='networkidle')
+            adapter = natural.evaluate("""() => {
+                const gl = document.createElement('canvas').getContext('webgl2');
+                if (!gl) return null;
+                const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+                gl.getExtension('WEBGL_lose_context')?.loseContext();
+                return name;
+            }""")
+            host = natural.locator('[aria-label="Earth orbital camera"]')
+            host.scroll_into_view_if_needed()
+            expect(host).to_have_attribute('data-surface', 'ready', timeout=30000)
+            renderer = host.get_attribute('data-renderer')
+            if not adapter or re.search('swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver', adapter, re.I):
+                assert renderer == 'software', f'{adapter} unnecessarily used the GPU pipeline'
+            else:
+                assert renderer in {'webgl', 'software'}
+            report['natural_camera_renderer'] = {'adapter': adapter, 'renderer': renderer}
+        finally:
+            context.close()
+
+    def verify_orbital_camera(browser, graphics, width, height):
+        context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='no-preference')
+        if graphics == 'webgl':
+            # Exercise the real GPU pipeline on CI's software GL implementation.
+            # Only the reported adapter name changes; all draw calls remain real.
+            context.add_init_script("""const original = WebGL2RenderingContext.prototype.getParameter;
+                WebGL2RenderingContext.prototype.getParameter = function(p) {
+                    return p === 0x9246 ? 'Browser test GPU' : original.call(this, p);
+                };""")
+        else:
+            context.add_init_script("""const original = HTMLCanvasElement.prototype.getContext;
+                HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+                    return String(kind).includes('webgl') ? null : original.call(this, kind, ...args);
+                };""")
+        camera = context.new_page()
+        camera.on('pageerror', lambda error: report['errors'].append(str(error)))
+        camera.on('console', lambda msg: report['errors'].append(msg.text) if 'Shader Error' in msg.text else None)
+        target = camera.get_by_label('3D camera target', exact=True)
+        try:
+            if graphics == 'webgl':
+                import_world(camera, 'late')
+                fleet = records(camera)[0]['state']
+                assert fleet['day'] == 53201 and len(fleet['flights']) >= 25 and fleet['solar']['deployedT'] >= 90000
+            else:
+                camera.goto(origin + '/lab/campaign/', wait_until='networkidle')
+                camera.get_by_role('button', name='Start new network', exact=True).click()
+                expect(camera.get_by_text('Saved in this browser', exact=True)).to_be_visible()
+                fleet = records(camera)[0]['state']
+                assert fleet['flights'] == [] and fleet['solar']['deployedT'] == 0
+            camera.get_by_role('button', name='3D system', exact=True).click()
+            if graphics == 'webgl':
+                verify_playback(camera, 'late-network-1-day-per-sec')
+                camera.get_by_label('Simulation speed', exact=True).select_option('30')
+                verify_playback(camera, 'late-network-30-days-per-sec')
+            else:
+                # The only active equipment in a new save is the Earth skyhook.
+                target.select_option('earth')
+                verify_playback(camera, 'earth-skyhook-only')
+                target.select_option('system')
+            expect(camera.get_by_text('Saved in this browser', exact=True)).to_be_visible()
+            before = records(camera)
+            tab = camera.get_by_role('button', name='Orbital camera', exact=True)
+            tab.click()
+            expect(tab).to_have_attribute('aria-pressed', 'true')
+            expect(target).to_have_value('earth')
+
+            def surface(container, site, renderer):
+                host = container.locator(f'[aria-label="{site} orbital camera"][data-renderer]')
+                expect(host).to_have_attribute('data-renderer', renderer, timeout=30000)
+                expect(host).to_have_attribute('data-surface', 'ready', timeout=30000)
+                return host
+
+            earth = surface(camera, 'Earth', graphics)
+            earth.locator('canvas').screenshot(path=str(out / f'orbital-earth-{graphics}-{width}.png'))
+            camera.get_by_role('button', name='Expand', exact=True).click()
+            dialog = camera.get_by_role('dialog', name='Expanded orbital camera', exact=True)
+            earth = surface(dialog, 'Earth', graphics)
+            canvas = earth.locator('canvas')
+            camera.wait_for_load_state('networkidle')
+            size = canvas.evaluate('e => ({w:e.width,h:e.height,displayW:e.clientWidth,displayH:e.clientHeight})')
+            assert size['w'] >= .95 * size['displayW'] and size['h'] >= .95 * size['displayH'], size
+            assert abs(size['displayW'] - width) <= 1 and abs(size['displayH'] - height) <= 1, size
+            report.setdefault('expanded_camera_pixels', {})[graphics] = size
+            earth.focus()
+            base = canvas.screenshot(path=str(out / f'orbital-earth-{graphics}-expanded.png'))
+            earth.press('ArrowRight')
+            assert canvas.screenshot() != base, 'Camera failed to respond to a keyboard pan'
+            dialog.get_by_role('button', name='Play camera', exact=True).click()
+            pause = dialog.get_by_role('button', name='Pause camera', exact=True)
+            expect(pause).to_be_visible()
+            first = canvas.screenshot()
+            camera.wait_for_timeout(380)
+            assert canvas.screenshot() != first, 'Local orbital preview failed to animate'
+            pause.click()
+            expect(dialog.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
+            still = canvas.screenshot()
+            camera.wait_for_timeout(200)
+            assert canvas.screenshot() == still, 'Paused orbital preview still moves'
+            target.select_option('phobos')
+            phobos = surface(dialog, 'Phobos', graphics)
+            photo = phobos.locator('canvas').screenshot(path=str(out / f'orbital-phobos-{graphics}-{width}.png'))
+            assert photo != still, 'Earth and Phobos should have different surfaces'
+            assert not dialog.evaluate('e => e.scrollWidth > e.clientWidth+1')
+            assert not camera.evaluate('document.documentElement.scrollWidth > innerWidth+1')
+            if graphics == 'webgl':
+                phobos.locator('canvas').evaluate("""canvas => canvas.dispatchEvent(
+                    new Event('webglcontextlost', {cancelable: true}))""")
+                surface(dialog, 'Phobos', 'software')
+            camera.keyboard.press('Escape')
+            expect(dialog).not_to_be_visible()
+            expect(target).to_have_value('phobos')
+            assert records(camera) == before, 'Camera controls or the local preview wrote to the campaign'
+
+            camera.get_by_role('button', name='Play simulation', exact=True).click()
+            expect(camera.get_by_role('button', name='Pause camera', exact=True)).to_be_visible()
+            camera.get_by_role('button', name='Pause simulation', exact=True).click()
+            expect(camera.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
+            if graphics == 'software':
+                camera.emulate_media(reduced_motion='reduce')
+                camera.get_by_role('button', name='Play simulation', exact=True).click()
+                expect(camera.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
+                camera.get_by_role('button', name='Pause simulation', exact=True).click()
+                view = surface(camera, 'Phobos', graphics).locator('canvas')
+                camera.get_by_role('button', name='Play camera', exact=True).click()
+                first = view.screenshot()
+                camera.wait_for_timeout(380)
+                assert first != view.screenshot(), 'Explicit camera playback did not work under reduced motion'
+                camera.get_by_role('button', name='Pause camera', exact=True).click()
+        except Exception:
+            camera.screenshot(path=str(out / f'orbital-{graphics}-failure.png'))
+            raise
+        finally:
+            context.close()
+
     def capture(page, dialog, name):
         assert not page.evaluate('document.documentElement.scrollWidth > innerWidth + 1'), 'Page overflows horizontally'
         assert not dialog.evaluate('element => element.scrollWidth > element.clientWidth + 1'), 'Departure dialog overflows horizontally'
@@ -139,6 +373,14 @@ def main():
             detail_requests = []
             page.on('request', lambda request: detail_requests.append(request.url) if '/textures/earth-launch-atlantic.webp' in request.url else None)
             try:
+                verify_default_renderer(browser)
+                for graphics, width, height in [('webgl', 1440, 960), ('software', 390, 844)]:
+                    verify_orbital_camera(browser, graphics, width, height)
+                done('Late-game flights and the Earth skyhook move between campaign ticks, freeze on pause, and the orbital camera works at desktop and phone sizes with and without WebGL')
+                if args.orbital_only:
+                    assert not report['errors'], report['errors']
+                    report['status'] = 'passed'
+                    return
                 # The inner-system camera reads an established campaign, including its
                 # existing mirror deployments. Camera operation cannot write a save.
                 observatory = browser.new_context(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')

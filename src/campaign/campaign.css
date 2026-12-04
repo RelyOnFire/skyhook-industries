@@ -32,7 +32,7 @@
 .map-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 20px 0}.map-actions>span{color:var(--ops-muted);font-size:10px}.campaign .map-actions>button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;color:#edb58e;border-color:#a3765366;background:#b2835915;font-size:12px;white-space:nowrap}.campaign .map-actions>button:hover{border-color:#dcac89;background:#b2835928}.map-actions>button>span{font-size:10px}
 @media(max-width:600px){.map-actions{padding:10px 14px 0}.map-actions>span{display:none}.campaign .map-actions>button{width:100%;justify-content:center}}
 .materials{--cargo-color:#e9aa7c}.equipment{--cargo-color:#94c6d1}.mirrors{--cargo-color:#e3ce91}.cargo-swatch{display:inline-block;vertical-align:middle;width:7px;height:7px;background:var(--cargo-color);margin:0 6px 2px 0;clip-path:polygon(0 0,100% 50%,0 100%,25% 50%)}.cargo-swatch.equipment{clip-path:polygon(0 0,65% 0,100% 50%,65% 100%,0 100%)}.cargo-swatch.mirrors{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-.map-flight{color:var(--cargo-color);pointer-events:none}.map-flight>path{fill:currentColor;stroke:#080e12;stroke-width:1.5;stroke-linejoin:round}.map-flight-halo{fill:currentColor;fill-opacity:.12;stroke:currentColor;stroke-width:1}.map-flight.tracked>path{stroke:#fff0d8;stroke-width:1}.following .map-flight:not(.tracked){opacity:.4}.following .route-planned{opacity:.2}.map-tracked-route{stroke:var(--cargo-color);stroke-width:1.5;opacity:.7}.running .map-flight{transition:transform .9s linear}
+.map-flight{color:var(--cargo-color);pointer-events:none}.map-flight>path{fill:currentColor;stroke:#080e12;stroke-width:1.5;stroke-linejoin:round}.map-flight-halo{fill:currentColor;fill-opacity:.12;stroke:currentColor;stroke-width:1}.map-flight.tracked>path{stroke:#fff0d8;stroke-width:1}.following .map-flight:not(.tracked){opacity:.4}.following .route-planned{opacity:.2}.map-tracked-route{stroke:var(--cargo-color);stroke-width:1.5;opacity:.7}
 .map-inspector{display:flex;align-items:center;gap:12px;height:70px;padding:12px 20px;border-top:1px solid var(--ops-line);background:#ffffff02}.map-inspector.tracking{background:linear-gradient(90deg,#ca9b6a0b,transparent)}.map-inspector-detail{min-width:0;flex:1}.map-inspector-detail>b{display:block;font-size:12px;font-weight:450;color:#d9c5ad;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.map-inspector-detail>b>span{padding:0 5px;color:#8c938e}.map-inspector-detail>p{font-size:9px;color:var(--ops-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}.map-eta{text-align:right;flex-shrink:0}.map-eta strong{display:block;font-size:18px;font-weight:400;color:#e6c59e;line-height:1.2}.map-eta small{font-size:10px}.map-eta>span{font-size:7px;letter-spacing:.06em;color:var(--ops-muted)}.campaign .map-stop-tracking{padding:0;min-height:30px;width:30px;flex-shrink:0;font-size:20px;background:transparent;border-color:transparent;color:var(--ops-muted)}
 .map-key{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:0 20px 12px;background:#ffffff02;font-size:8px;color:var(--ops-muted)}.map-key>span{white-space:nowrap}.map-key>span:last-child{margin-left:auto;color:#84949c}.map-key .cargo-swatch{width:6px;height:6px;margin-right:5px}
 .flight-row[data-kind=equipment] progress{accent-color:#94c6d1}.flight-row[data-kind=mirrors] progress{accent-color:#e3ce91}.flight-row[data-kind=equipment] progress::-webkit-progress-value{background:#94c6d1}.flight-row[data-kind=mirrors] progress::-webkit-progress-value{background:#e3ce91}.flight-row[data-kind=equipment] progress::-moz-progress-bar{background:#94c6d1}.flight-row[data-kind=mirrors] progress::-moz-progress-bar{background:#e3ce91}
@@ -110,7 +110,7 @@
   .campaign{padding-inline:12px}.campaign-save button{font-size:10px;padding:5px 7px}.campaign-save>span{max-width:100px}.campaign-save>span:before{display:none}.solar-launch-actions{flex-direction:column}.solar-stock b{font-size:20px}.campaign-new button{width:100%}
 }
 @media(prefers-reduced-motion:reduce){
-  .campaign button,.running .map-flight{transition:none}
+  .campaign button{transition:none}
   .campaign button:disabled{transition:opacity 1ms .8s!important}
 }
 
@@ -205,3 +205,5 @@
 @media(min-width:750px){.map-heading:has(+.map-view-switch){padding-bottom:2px}.map-view-switch{margin-bottom:1px}.map-actions{padding-top:5px}}
 
 .campaign-training-link{display:inline-block;margin-top:8px;font-size:12px;text-underline-offset:3px}
+
+.campaign-training-link+.campaign-training-link{margin-inline-start:16px}

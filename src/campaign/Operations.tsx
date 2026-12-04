@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tetherCapacity, BELT, beltObjectives, beltProduction, developmentObjectives, developmentProjects, build, buildCost, CARGO, INDUSTRY, industryStatus, installIndustry, contractRemaining, isCustomerFreight, serviceFlightPlan, LIMITS, mercuryProduction, networkObjectives, objectives, powerObjectives, removeService, resupply, SITE, SITES, siteLocked, solarObjectives, swarmPower, toggleService, type Campaign, type CargoKind, type SiteId } from './model.js';
 import { FacilityDrawing } from './NetworkMap.js';
-import { forecastNetwork } from './forecast.js';
+import { useOngoingForecast } from './use-ongoing-forecast.js';
 import { trafficItems, type TrafficId, type TrafficItem } from './traffic.js';
 import NetworkOutlook from './NetworkOutlook.js';
 import Contracts from './Contracts.js';
@@ -68,10 +68,10 @@ export function NextMove({world,onSelect,onMilestones,onOutlook,onTract}:{world:
   const chapters=[objectives(world),networkObjectives(world),solarObjectives(world),powerObjectives(world),beltObjectives(world),developmentObjectives(world)], all=chapters.flat(), done=all.filter(g=>g.done).length;
   const chapter=chapters.findIndex(gs=>gs.some(g=>!g.done)), next=all.find(g=>!g.done);
   const targets:SiteId[]=['moon','moon','phobos','moon','moon','phobos','phobos','phobos','mercury','mercury','mercury','mercury','mercury','mercury','mercury','mercury','phobos','ceres','phobos','ceres'];
-  const outlook=useMemo(()=>!next&&world.day<LIMITS.days?forecastNetwork(world,90):null,[next,world]);
+  const outlook=useOngoingForecast(world,!next&&world.day<LIMITS.days);
   const scaleTarget=[100000,200000,400000,800000].find(mass=>world.solar.deployedT<mass);
   const gained=outlook?outlook.swarmLater-outlook.swarmNow:0;
-  const powerGain=outlook?swarmPower({...world,solar:{...world.solar,deployedT:outlook.swarmLater}}).returnedGW-swarmPower(world).returnedGW:0;
+  const powerGain=outlook?swarmPower({...world,solar:{...world.solar,deployedT:outlook.swarmLater}}).returnedGW-swarmPower({...world,solar:{...world.solar,deployedT:outlook.swarmNow}}).returnedGW:0;
   const tract=developmentProjects(world).find(project=>project.id==='mercuryTract');
   const needsMercuryTract=world.solar.depositT<=0&&!!tract&&tract.level<tract.maxLevel;
   const tractNeed=tract?projectSupplyNeed(world,tract):null;
@@ -81,14 +81,14 @@ export function NextMove({world,onSelect,onMilestones,onOutlook,onTract}:{world:
   else if(!world.solar.autoLaunch)advice='Automatic mirror launches are paused. Enable them in Mirror operations.';
   else if(needsMercuryTract)advice='Mercury’s mining tract is exhausted. '+(tractShortfall?'Still to send '+tractShortfall+'.':tract!.reason?'Supplies are in flight; wait for delivery.':'Supplies ready to open the next tract.');
   else if(outlook?.holds.length)advice=outlook.holds.length+' departure '+(outlook.holds.length===1?'cause needs':'causes need')+' review in Network outlook.';
-  else if(gained<=0)advice='No mirror deployment is projected in this window. Review supplies and launch controls.';
+  else if(outlook&&gained<=0)advice='No mirror deployment is projected in this window. Review supplies and launch controls.';
   return <section className={'ops-next'+(!next?' ongoing':'')} aria-label={next?'Next milestone':'Ongoing network objective'}>
     <div className="next-index">{chapter<0?'↗':String(chapter+1).padStart(2,'0')}</div>
     <div className="next-copy">
       <p className="campaign-eyebrow">{next?'NEXT MILESTONE':'ONGOING OPERATIONS'}</p>
       <h2>{next?.name||(scaleTarget?'Grow the swarm to '+n(scaleTarget,0)+' t deployed':'Sustain the industrial network')}</h2>
       {next?<p>{next.detail}</p>:<>
-        <p className="next-forecast">{outlook?<>Current schedules project <b>+{n(gained)} t mirrors</b> and <b>+{n(powerGain)} GW returned</b> over {n(outlook.days)} days.</>:'Your network reached the simulation horizon.'}</p>
+        <p className="next-forecast">{outlook?<>Current schedules project <b>+{n(gained)} t mirrors</b> and <b>+{n(powerGain)} GW returned</b> over {n(outlook.days)} days.</>:world.day>=LIMITS.days?'Your network reached the simulation horizon.':'Calculating the 90-day forecast…'}</p>
         {scaleTarget&&<progress className="next-progress" aria-label={'Progress toward '+n(scaleTarget,0)+' t deployed'} value={world.solar.deployedT} max={scaleTarget}/>}
         <p className="next-advice">{advice}</p>
       </>}
