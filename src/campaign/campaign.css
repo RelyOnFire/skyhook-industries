@@ -209,4 +209,16 @@
 .campaign-training-link+.campaign-training-link{margin-inline-start:16px}
 
 .map-actions.example-route{justify-content:flex-start;padding-bottom:8px}.example-route small,.orbital-director small{color:var(--ops-muted);font-size:11px}
-@media(max-width:480px){.map-inspector:has(.map-chase){height:auto;min-height:76px;flex-wrap:wrap}.map-inspector:has(.map-chase) .map-inspector-detail{min-width:50%}.map-actions.example-route{justify-content:center}}
+.map-inspector-actions{display:contents}
+@media(max-width:480px){
+  .map-actions.example-route{justify-content:center}
+  .map-inspector[data-display=map]{
+    display:grid;grid-template:"detail eta" 28px "actions stop" 44px / minmax(0,1fr) auto;
+    height:94px;gap:4px 8px;padding:8px 14px;
+  }
+  .map-inspector[data-display=map] .map-inspector-detail{grid-area:detail}
+  .map-inspector[data-display=map] .map-eta{grid-area:eta}
+  .map-inspector[data-display=map] .map-stop-tracking{grid-area:stop;justify-self:end}
+  .map-inspector[data-display=map] .map-inspector-actions{grid-area:actions;display:flex;gap:4px;min-width:0}
+  .map-inspector-actions .map-chase{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}

@@ -181,11 +181,13 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onCh
       </g>)}
     </svg>
     </div>}
-    {!exampleFlight&&(view!=='orbital'||world)&&<div className={'map-inspector'+(tracked?' tracking':'')} id="flight-inspector" role="region" aria-label={tracked?'Tracked flight':'Planned route'} tabIndex={-1}>
+    {!exampleFlight&&(view!=='orbital'||world)&&<div className={'map-inspector'+(tracked?' tracking':'')} id="flight-inspector" data-display={world?view:undefined} role="region" aria-label={tracked?'Tracked flight':'Planned route'} tabIndex={-1}>
       <div className="map-inspector-detail"><b>{followed?<>{followed.fromName} <span>→</span> {followed.toName}</>:complete?(tracked.startsWith('mirror-')?'Deployment complete':'Delivery complete'):route?<>{SITE[route.from].name} <span>→</span> {SITE[route.to].name}</>:'Your transport network'}</b><p title={detail}>{detail}</p></div>
       {followed&&world&&<div className="map-eta"><strong>{number(followed.arrival-world.day)}<small> d</small></strong><span>TO ARRIVAL</span></div>}
-      {view==='map'&&traffic.length>0&&<button className="map-chase" type="button" onClick={()=>followPayload((followed??traffic[0]).id)}>Follow {(followed??traffic[0]).label}</button>}
-      {trackedArrival&&view!=='orbital'&&<button type="button" onClick={()=>receiveTrackedFlight(trackedArrival,false,true)}>Replay arrival</button>}
+      <div className="map-inspector-actions">
+        {view==='map'&&traffic.length>0&&<button className="map-chase" type="button" onClick={()=>followPayload((followed??traffic[0]).id)}>Follow {(followed??traffic[0]).label}</button>}
+        {trackedArrival&&view!=='orbital'&&<button type="button" onClick={()=>receiveTrackedFlight(trackedArrival,false,true)}>Replay arrival</button>}
+      </div>
       {tracked&&<button className="map-stop-tracking" aria-label="Stop tracking" title="Stop tracking" onClick={()=>onTrack?.(null)}>×</button>}
     </div>}
     {!exampleFlight&&view!=='orbital'&&<div className="map-key"  aria-label="Map legend"><span><i className="cargo-swatch materials"/>Materials</span><span><i className="cargo-swatch equipment"/>Equipment</span><span><i className="cargo-swatch mirrors"/>Mirrors</span>{world?.belt.unlocked&&<span><i className="cargo-swatch water"/>Water</span>}<span>Illustrative · not to scale</span></div>}
