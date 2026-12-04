@@ -65,6 +65,9 @@ def verify_live_traffic(browser, import_world, records, out, report):
     # through the software camera without resetting the event or the clock.
     context.add_init_script('const get=WebGL2RenderingContext.prototype.getParameter; WebGL2RenderingContext.prototype.getParameter=function(p){return p===0x9246?"Browser test GPU":get.call(this,p)};')
     page = context.new_page()
+    # Install before navigation so the camera's timers, animation frames and
+    # performance.now share a clock, including after loading another save.
+    page.clock.install(time='2026-01-01T00:00:00Z')
     page.on('pageerror', lambda error: report['errors'].append(str(error)))
     camera_tab = page.get_by_role('button', name='Orbital camera', exact=True)
     target = page.get_by_label('3D camera target', exact=True)
@@ -108,9 +111,17 @@ def verify_live_traffic(browser, import_world, records, out, report):
         host = page.get_by_role('img', name='Earth orbital camera', exact=True)
         expect(host).to_have_attribute('data-renderer', 'webgl')
         expect(host).to_have_attribute('data-surface', 'ready')
+        # Hold the clock inside the loaded part of the actual eight-second
+        # handoff. A slow GPU or input round trip cannot run past the contact.
+        page.clock.pause_at('2026-01-01T01:00:00Z')
         camera_action('Play camera')
-        has(r'Carrying payload', timeout=20000)
+        expect(page.get_by_role('button', name='Pause camera', exact=True)).to_be_visible()
+        page.clock.fast_forward(4900)
+        page.clock.run_for(32)
+        has(r'Carrying payload')
         camera_action('Pause camera')
+        expect(page.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
+        page.clock.resume()
         has(r'Carrying payload')
         hardware = page.screenshot(path=str(out / 'live-grapple-webgl.png'))
         host.locator('canvas').evaluate("canvas => canvas.dispatchEvent(new Event('webglcontextlost',{cancelable:true}))")
@@ -132,18 +143,30 @@ def verify_live_traffic(browser, import_world, records, out, report):
         page.get_by_label('Simulation speed', exact=True).select_option('30')
         open_site('earth')
         page.get_by_role('checkbox', name='Follow network traffic', exact=True).check()
+        page.clock.pause_at('2026-01-01T02:00:00Z')
         camera_action('Run campaign')
+        expect(page.get_by_role('button', name='Pause campaign', exact=True)).to_be_visible()
+        # One real campaign timer dispatches the service and delivers the cargo.
+        # Subsequent virtual time controls when its two optical shots are drawn.
+        page.clock.fast_forward(1010)
+        page.clock.run_for(32)
         expect(target).to_have_value('moon', timeout=15000)
         has(r'flight\s*#?1\b')
         has(r'6\s*t\s+(?:of\s+)?construction material')
         has(r'Moon\s*→\s*Earth')
         has(r'depart|launch|release')
-        has(r'Carrying payload', timeout=15000)
+        page.clock.fast_forward(4900)
+        page.clock.run_for(32)
+        has(r'Carrying payload')
         page.screenshot(path=str(out / 'live-service-departure.png'))
-        expect(target).to_have_value('earth', timeout=20000)
+        page.clock.fast_forward(3300)
+        page.clock.run_for(32)
+        expect(target).to_have_value('earth', timeout=15000)
         has(r'arriv|capture|receiv')
         has(r'flight\s*#?1\b')
         camera_action('Pause campaign')
+        expect(page.get_by_role('button', name='Run campaign', exact=True)).to_be_visible()
+        page.clock.resume()
         page.screenshot(path=str(out / 'live-service-arrival.png'))
         service_id = service_before['id']
         def current():
