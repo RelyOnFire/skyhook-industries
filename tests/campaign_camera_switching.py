@@ -11,6 +11,9 @@ def choose_camera_option(trigger, value):
 # React, Playwright, or another widget. A worker message is a work submission.
 CAMERA_PROBE = r"""(() => {
     const stats = window.cameraProbe = {orbital:0, overview:0, jobs:0, workers:0, glCreated:0, glLive:0, windows:0, modals:0, fullscreen:0};
+    const still = window.cameraStill = {requested:0, presented:0, lastPaint:performance.now()};
+    const requests = new WeakMap(), bitmaps = new WeakMap();
+    function paint() { stats.orbital++; still.lastPaint=performance.now(); }
     function watch(obj, name, onCall) {
         const original = obj[name];
         if (!original) return;
@@ -18,14 +21,17 @@ CAMERA_PROBE = r"""(() => {
     }
     watch(CanvasRenderingContext2D.prototype,'fillRect',(ctx,[x,y,w,h])=>{
         if (!x && !y && w===ctx.canvas.width && h===ctx.canvas.height &&
-                ctx.canvas.parentElement?.classList.contains('orbital-host')) stats.orbital++;
+                ctx.canvas.parentElement?.classList.contains('orbital-host')) paint();
     });
     watch(CanvasRenderingContext2D.prototype,'drawImage',(ctx,[source,x,y])=>{
+        if(bitmaps.has(source) && ctx.canvas.parentElement?.classList.contains('orbital-host')) {
+            still.presented=bitmaps.get(source);
+        }
         if(!x && !y && source instanceof HTMLCanvasElement &&
                 ctx.canvas.closest('.system-frame')) stats.overview++;
     });
     if(window.WebGL2RenderingContext)watch(WebGL2RenderingContext.prototype,'clear',(ctx,[mask])=>{
-        if ((mask & ctx.COLOR_BUFFER_BIT) && ctx.canvas.parentElement?.classList.contains('orbital-host')) stats.orbital++;
+        if ((mask & ctx.COLOR_BUFFER_BIT) && ctx.canvas.parentElement?.classList.contains('orbital-host')) paint();
     });
     const contexts = new WeakSet(), getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(kind,...args) {
@@ -42,11 +48,18 @@ CAMERA_PROBE = r"""(() => {
             super(url, options);
             if (/\/(earth-ground|globe)-worker[-.]/.test(String(url))) {
                 cameraWorkers.add(this); stats.workers++;
+                this.addEventListener('message',({data})=>{
+                    if (data.bitmap && requests.has(this)) bitmaps.set(data.bitmap,requests.get(this));
+                });
             }
         }
     };
     watch(Worker.prototype,'terminate', worker=>{ if (cameraWorkers.delete(worker)) stats.workers--; });
-    watch(Worker.prototype,'postMessage', worker=>{ if (cameraWorkers.has(worker)) stats.jobs++; });
+    watch(Worker.prototype,'postMessage', (worker,[data])=>{
+        if (!cameraWorkers.has(worker)) return;
+        stats.jobs++;
+        if (data?.lens) requests.set(worker,++still.requested);
+    });
     watch(window,'open',()=>stats.windows++);
     watch(HTMLDialogElement.prototype,'showModal',()=>stats.modals++);
     watch(Element.prototype,'requestFullscreen',()=>stats.fullscreen++);

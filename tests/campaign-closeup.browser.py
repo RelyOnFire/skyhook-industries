@@ -398,11 +398,19 @@ def main():
             camera.wait_for_timeout(2600)
             pause.click()
             expect(dialog.get_by_role('button', name='Play camera', exact=True)).to_be_visible()
+            # Pause fixes the camera pose immediately. A terrain result already
+            # in flight, or the final high-detail still, may present afterward.
+            camera.wait_for_function("""() => {
+                const state=window.cameraStill;
+                return state.presented===state.requested && performance.now()-state.lastPaint>200;
+            }""",timeout=10000)
             still = canvas.screenshot()
+            frozen_paints = camera.evaluate('window.cameraProbe.orbital')
             swing = backdrop_motion(camera, first, still)
             assert swing['changed'] > .10 and swing['mean'] > 3, f'Earth horizon barely moves at viewing speed: {swing}'
             camera.wait_for_timeout(200)
             assert canvas.screenshot() == still, 'Paused orbital preview still moves'
+            assert camera.evaluate('window.cameraProbe.orbital') == frozen_paints, 'Paused orbital camera kept painting'
             initial_contexts = camera.evaluate('window.cameraProbe.glCreated')
             choose_camera_option(target, 'phobos')
             phobos = surface(dialog, 'Phobos', graphics)
