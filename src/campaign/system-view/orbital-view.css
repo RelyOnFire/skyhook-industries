@@ -60,3 +60,10 @@
 .earth-track svg{width:100%;display:block}.earth-track image{opacity:.68}
 .earth-equator{fill:none;stroke:#e5ebe86b;stroke-width:.7;stroke-dasharray:3 2}
 .earth-trace{fill:none;stroke:#ffd09c;stroke-width:1.55}.earth-track circle{fill:#fff;stroke:#233544;stroke-width:1.2}
+
+@media(max-width:600px){
+  .phobos-orientation{right:10px;font-size:10px}
+  .orbital-host[data-framing=span]~.orbital-arm-scale .arm-names,
+  .orbital-host[data-framing=span]~.orbital-arm-scale .arm-stations{display:none}
+  .orbital-host[data-framing=span]~.orbital-arm-scale{width:auto}
+}

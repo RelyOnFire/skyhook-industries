@@ -24,5 +24,5 @@ export function earthExample(seconds:number) {
   const transfer:TransferView|null = local<14 ? {kind:'equipment',direction:'departure',mode:'tether',progress} : null;
   const spin=2*launchCameraDesign.tipSpeedKms/launchCameraDesign.spanKm;
   return {transfer,orbitSeconds,relativePhase:orbitSeconds*(spin-earthOrbitRate(launchCameraDesign.altitudeKm)),
-    label:transfer?transferPhase(transfer):'Tip exterior · payload clear'};
+    label:transfer?transferPhase(transfer):'Full tether · payload clear'};
 }

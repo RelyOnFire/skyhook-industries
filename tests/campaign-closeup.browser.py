@@ -261,12 +261,18 @@ def main():
             assert records(natural) == []
             natural.emulate_media(reduced_motion='no-preference')
             expect(phase).to_have_text('Carrying payload', timeout=15000)
+            expect(host).to_have_attribute('data-framing', 'span')
             held = host.locator('canvas').screenshot()
             expect(phase).to_have_text('Payload released', timeout=15000)
             released = host.locator('canvas').screenshot()
             assert held != released
             natural.get_by_role('button', name='View tether exterior', exact=True).click()
             expect(phase).to_have_text('Earth orbit')
+            expect(host).to_have_attribute('data-framing', 'span')
+            natural.get_by_role('button', name='Tip camera', exact=True).click()
+            expect(host).to_have_attribute('data-framing', 'mount')
+            natural.get_by_role('button', name='Full tether', exact=True).click()
+            expect(host).to_have_attribute('data-framing', 'span')
             expect(natural.locator('.orbital-arm-scale')).to_contain_text('950 km per arm')
             expect(host.locator('.earth-trace')).to_have_attribute('d', re.compile('^M.+L'))
             natural.get_by_role('button', name='Watch example pickup', exact=True).click()

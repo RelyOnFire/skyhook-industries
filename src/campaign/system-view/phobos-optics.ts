@@ -47,15 +47,15 @@ export function phobosFraming(width:number,height:number,zoom:number,yaw:number,
   const landscape=Math.min(1,Math.max(0,(width/height-.7)/.8));
   const focal=height*zoom/(2*Math.tan(27*Math.PI/180));
   const anchored=view==='anchor';
-  const x=width*(anchored?.5:.47-.14*landscape)+focal*.68*Math.tan(yaw);
+  const x=width*(anchored?.55:.47-.14*landscape)+focal*.68*Math.tan(yaw);
   const y=height*(anchored?.41+.05*landscape:.39+.08*landscape)+focal*.68*Math.tan(pitch);
-  const optics={width,height,zoom,roll:anchored?.72*landscape:0,aimX:focal*.68*Math.tan(yaw),aimY:focal*.68*Math.tan(pitch)};
+  const optics={width,height,zoom,roll:anchored?.36+.51*landscape:0,aimX:focal*.68*Math.tan(yaw),aimY:focal*.68*Math.tan(pitch)};
   if(view==='terminal'){
     const distance=PHOBOS.radius+PHOBOS_DEFAULT.outwardKm*1000;
     const disc=(radius:number,range:number)=>2*focal*radius/Math.sqrt(range*range-radius*radius);
     return {...optics,x,y,diameter:disc(PHOBOS.radius,distance),marsDiameter:disc(MARS.radius,PHOBOS.separation+distance)};
   }
-  const size=anchored?.60:.94-.10*landscape;
+  const size=anchored?.48:.94-.10*landscape;
   return {...optics,x,y,diameter:Math.min(width,height)*size*zoom,marsDiameter:0};
 }
 
@@ -63,21 +63,28 @@ type Source=HTMLCanvasElement|HTMLImageElement;
 export type PhobosLayer={image:Source;x:number;y:number;width:number;height:number;angle:number;revision?:number;opacity?:number};
 const outwardAngle=Math.asin(.37);
 
+// This profile uses the example berth above Mars, independent of the lab design.
+export const lowerReachKm=(PHOBOS.separation-PHOBOS.radius-MARS.radius-MARS.cutoff)/1000;
+function profileReach(frame:Framing){
+  const angle=outwardAngle+frame.roll;
+  return frame.zoom*Math.min(.39*frame.width/Math.sin(angle),.37*frame.height/Math.cos(angle));
+}
+
 export function phobosArmPosition(frame:Framing,outward:boolean,mapped:boolean){
   // The anchors start just inside the two limbs of the corresponding registered
   // image, on opposite sides of its center. Both cable axes intersect that center.
   const angle=outwardAngle+frame.roll+(outward?0:Math.PI);
   const start=(mapped?.379:outward?.445:.451)*frame.diameter;
-  const length=4.5*frame.diameter;
+  const length=(profileReach(frame)-.451*frame.diameter)*(outward?PHOBOS_DEFAULT.outwardKm/lowerReachKm:1);
   return {x:frame.x+Math.sin(angle)*(start+length/2),y:frame.y-Math.cos(angle)*(start+length/2),
-    width:frame.diameter*.071,height:length,angle};
+    width:frame.diameter*.15,height:length,angle};
 }
 
 function armImage(){
   // Longitudinal strip for both arms. A flared footing, stayed mast, crosshead
   // and paired ribbon edges remain legible as the camera moves in on the root.
   const image=document.createElement('canvas');
-  image.width=96;image.height=4096;
+  image.width=96;image.height=384;
   const g=image.getContext('2d')!;
   const foot=image.height-2,mid=image.width/2;
   g.translate(mid,foot);
@@ -88,16 +95,20 @@ function armImage(){
     line(x1,y1,x2,y2,width,'#495053');
     line(x1-width*.27,y1,x2-width*.27,y2,width*.32,'#d7c6a9');
   };
-  // The paired tension members continue off the gate. Intermediate collars
-  // alternate warm sunlit metal and the unlit face of the ribbon.
-  for(const x of [-2.4,2.4]){
-    line(x,52,x,foot+2,2.7,'#869399');
-    line(x-.65,52,x-.65,foot+2,1.25,'#f0dfc3');
+  // Two metal-edged tapes meet a gold-collared terminal with paired arrays.
+  for(const x of [-5,5]){
+    line(x,52,x,350,8,'#283847');
+    line(x-1,52,x-1,350,4.5,'#fff1d2');
   }
-  for(let y=116;y<foot;y+=104){
-    g.fillStyle='#504c47';g.fillRect(-4,-y,8,2);
-    g.fillStyle='#b89d75';g.fillRect(-3,-y-1,6,1);
+  for(let y=78;y<335;y+=44)beam(-11,y,11,y,5);
+  for(const x of [-46,18]){
+    g.fillStyle='#ced2c9';g.fillRect(x,-366,28,30);
+    g.fillStyle='#234671';
+    for(let i=0;i<3;i++)g.fillRect(x+2+i*8,-364,7,26);
   }
+  beam(0,320,0,374,34);
+  line(0,332,0,344,39,'#efa650');
+  for(const x of [-10,10])line(x,372,x,382,7,'#eee4d0');
   // Three piles spread the cable load across the surface. Structural pieces
   // are enlarged for optical identification, not a dimensioned anchor design.
   for(const x of [-26,0,26]){
@@ -119,7 +130,7 @@ function armImage(){
 // the much more distant lower station converges on Mars's center.
 function anchorMars(frame:Framing){
   const focal=frame.height*frame.zoom/(2*Math.tan(27*Math.PI/180));
-  const displacement=focal*.84;
+  const displacement=profileReach(frame)+focal*MARS.radius/Math.sqrt(PHOBOS.separation**2-MARS.radius**2)+.04*frame.diameter;
   return {x:frame.x-Math.sin(outwardAngle+frame.roll)*displacement,y:frame.y+Math.cos(outwardAngle+frame.roll)*displacement,
     diameter:2*focal*MARS.radius/Math.sqrt(PHOBOS.separation**2-MARS.radius**2)};
 }
@@ -173,14 +184,6 @@ export function createPhobosOptics(changed:(surfaceReady:boolean)=>void){
         arm??=armImage();
         for(const outward of [false,true]){
           const placement=phobosArmPosition(frame,outward,mapped);
-          if(!outward){
-            const distance=Math.hypot(primary.x-frame.x,primary.y-frame.y);
-            const reach=distance*.99-(mapped?.379:.451)*frame.diameter;
-            const excess=placement.height-reach;
-            placement.x-=Math.sin(placement.angle)*excess/2;
-            placement.y+=Math.cos(placement.angle)*excess/2;
-            placement.height=reach;
-          }
           layers.push({image:arm,...placement});
         }
       }

@@ -1,3 +1,5 @@
+import {forecastLocalPickup} from '../orbital-pickups.js';
+import {lowerReachKm} from './phobos-optics.js';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode} from 'react';
 import {DEFAULT} from '../../simulation/engine.js';
 import {airlessOrbits} from '../airless-orbit.js';
@@ -44,6 +46,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   const [rotorTimeScale,setRotorTimeScale]=useState(DEFAULT_ROTOR_TIME_SCALE);
   const [pickerOpen,setPickerOpen]=useState(false),[previewEnded,setPreviewEnded]=useState(false);
   const [phobosLens,setPhobosLens]=useState<PhobosLens>(world?'anchor':'handling');
+  const [overview,setOverview]=useState(true);
   const [exampleLens,setExampleLens]=useState<'handling'|'exterior'>('handling');
   const [examplePhase,setExamplePhase]=useState('Payload approach');
   const [reduced,setReduced]=useState(true);
@@ -65,7 +68,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   const design=example?launchCameraDesign:world?.earthDesign?.design??DEFAULT;
   const shot=useRef<()=>OrbitalShot>(()=>({site:mount,commissioned,day:0,playing:moving,rate,...pose}));
   shot.current=()=>({site:mount,commissioned,day:world?.day??0,playing:moving&&(!exampleReceipt||!feed.settled),rate,...pose,
-    rotorDesign:world?.earthDesign?.design,rotorTimeScale,preview:example,example:example?lens:undefined,
+    overview,rotorDesign:world?.earthDesign?.design,rotorTimeScale,preview:example,example:example?lens:undefined,
     phobosStation:phobosLens==='handling'?undefined:phobosLens,
     transfer:feed.event?viewForTransfer(feed.event,feed.progress()):null});
   useEffect(()=>{
@@ -75,7 +78,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
     return ()=>{camera.current?.dispose();camera.current=null;};
   },[]);
   useLayoutEffect(()=>{camera.current?.setSuspended(pickerOpen);},[pickerOpen]);
-  useEffect(()=>camera.current?.invalidate(),[pose,mount,commissioned,moving,world?.earthDesign?.design,expanded,rotorTimeScale,exampleLens,phobosLens,feed.event,feed.phase,feed.settled]);
+  useEffect(()=>camera.current?.invalidate(),[overview,pose,mount,commissioned,moving,world?.earthDesign?.design,expanded,rotorTimeScale,exampleLens,phobosLens,feed.event,feed.phase,feed.settled]);
   useLayoutEffect(()=>{if(startExpanded)setExpanded(true);},[startExpanded]);
   // Apply the full-screen layout before native dialog focus can scroll
   // toward a control at its old inline position.
@@ -87,14 +90,14 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
     }
   },[expanded]);
   function toggleExpanded(){setExpanded(value=>!value);}
-  function changeSite(next:SiteId){if(next===mount&&!followNetwork)return;if(example){setPreviewEnded(false);setMotionOverride(null);}setFollowNetwork(false);lastMount.current=next;setPose(home);drag.current=null;onSite(next);}
+  function changeSite(next:SiteId){if(next===mount&&!followNetwork)return;setOverview(true);if(example){setExampleLens('handling');setPhobosLens('handling');setPreviewEnded(false);setMotionOverride(null);}setFollowNetwork(false);lastMount.current=next;setPose(home);drag.current=null;onSite(next);}
   function changeFollow(enabled:boolean){
     lastMount.current=mount;
     if(!enabled)onSite(mount);
     setFollowNetwork(enabled);
   }
   function changeLens(){
-    setExampleLens(value=>value==='handling'?'exterior':'handling');setPreviewEnded(false);setMotionOverride(true);
+    setOverview(true);setPose(home);setExampleLens(value=>value==='handling'?'exterior':'handling');setPreviewEnded(false);setMotionOverride(true);
   }
   function changePhobosLens(value:PhobosLens){
     if(feed.settled)feed.returnToMount();
@@ -128,6 +131,9 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   const inclination=mount==='phobos'?0:mount==='earth'?earthInclination(design):airlessOrbits[mount].inclinationDeg;
   const cargo=mount==='phobos'?null:exampleCargo[mount];
   const active=feed.event;
+  // PickupWatch shares the same per-world cached projection.
+  const forecast=world&&!exampleReceipt&&!active&&!followNetwork&&commissioned?forecastLocalPickup(world,mount):null;
+  const pickupStatus=forecast?.event?'Pickup · Day '+fmt(forecast.event.day):forecast?'No pickup forecast':null;
   const lastTransfer=useMemo(()=>{
     for(let i=events.length-1;i>=0;i--)if(followNetwork||events[i].site===site)return events[i];
     if(!world)return null;
@@ -143,7 +149,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   const nextArrival=inbound&&(!service||inbound.arrival<=service.nextDay);
   const standby=nextArrival&&inbound?`${inbound.label} due at ${inbound.toName} · Day ${fmt(inbound.arrival)}`
     :service?`Next scheduled attempt · ${SITE[service.from].name} → ${SITE[service.to].name} · Day ${fmt(service.nextDay)}`
-    :example?(mount==='phobos'?(lens==='handling'?'Watch an equipment pallet arrive at the outward terminal, then a separate departure from the Mars-facing berth.':'The two terminals share a fixed line through Phobos toward the center of Mars.'):lens==='handling'?cargo?.description:'The onboard camera turns with the tip. Use Rotor speed to compare the time-lapse with real time.')
+    :example?(mount==='phobos'?(lens==='handling'?'Watch an equipment pallet arrive at the outward terminal, then a separate departure from the Mars-facing berth.':'The two terminals share a fixed line through Phobos toward the center of Mars.'):lens==='handling'?cargo?.description:'Choose Watch example pickup for a capture, loaded swing and release.')
     :followNetwork?'Dispatch cargo or schedule a service to see its transfer.':null;
   function showPickup(event:OrbitalEvent,source:'live'|'replay'){
     setMotionOverride(true);feed.focus(event,source);
@@ -169,18 +175,18 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
         aria-description="Drag or use the arrow keys to aim the camera. Use plus and minus to zoom."
         onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={()=>{drag.current=null;}}
         onLostPointerCapture={()=>{drag.current=null;}} onKeyDown={keyDown}/>
-      <div className="orbital-slate"><span>{example?name+' · Example '+(lens==='handling'?'pass':'view'):mount==='phobos'&&commissioned?'Phobos tether camera':'Onboard camera'}</span>
+      <div className="orbital-slate"><span>{example?name+' · '+(lens==='handling'?'Example pass':mount==='phobos'?'Example':overview?'Full tether':'Tip camera'):mount==='phobos'&&commissioned?'Phobos tether camera' :overview&&commissioned&&!active?'Full tether · tip telemetry':'Onboard camera'}</span>
         <strong>{example&&lens==='handling'?examplePhase:mount==='phobos'?'Phobos':name+' orbit'}</strong>
         {cargo&&<small>{example&&lens==='handling'?cargo.label+' · ':''}{fmt(inclination)}° prograde{mount==='ceres'||mount==='mercury'?' · illustrative orbit':''}</small>}
-        {world&&!exampleReceipt&&<small>{active?(feed.source==='replay'?'Replay · ':'')+feed.phase:playing?'Listening for local traffic':'Campaign paused'}</small>}
+        {world&&!exampleReceipt&&<small>{active?(feed.source==='replay'?'Replay · ':'')+feed.phase:playing?(pickupStatus??'Listening for network traffic'):moving?'Camera only · campaign paused':'Campaign paused'}</small>}
       </div>
-      {mount!=='phobos'&&commissioned&&<div className="orbital-arm-scale" aria-label={'Tether layout. Camera at one tip, '+fmt(armKm)+' km to the hub, then '+fmt(armKm)+' km to the opposite tip.'}>
+      {mount!=='phobos'&&commissioned&&<div className="orbital-arm-scale" aria-label={'Tether layout. From the near tip, '+fmt(armKm)+' km to the hub, then '+fmt(armKm)+' km to the opposite tip.'}>
         <div className="arm-stations" aria-hidden="true"><i/><b/><i/></div>
-        <div className="arm-names"><span>Tip camera</span><span>Hub</span><span>Far tip</span></div>
+        <div className="arm-names"><span>Near tip</span><span>Hub</span><span>Far tip</span></div>
         <small>{fmt(armKm)} km per arm</small>
       </div>}
       {mount==='phobos'&&commissioned&&(!active||active.flight.mode==='tether')&&
-        <div className="phobos-orientation">{active?'Outward terminal':phobosLens==='anchor'?<><span>↗ Outward arm</span><span>↙ Toward Mars</span></>:null}</div>}
+        <div className="phobos-orientation">{active?'Outward terminal':phobosLens==='anchor'?<><span>↗ Outward arm · 3,000 km</span><span>↙ Toward Mars · {fmt(Math.round(lowerReachKm))} km</span></>:null}</div>}
       {(failed)&&<div className="system-error">Camera unavailable. <button onClick={onSystem}>Open 3D system</button></div>}
     </div>
     <div className="orbital-deck">
@@ -218,8 +224,9 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
         <CameraPicker label="Rotor speed" value={String(rotorTimeScale)} onOpenChange={setPickerOpen} onChange={value=>setRotorTimeScale(Number(value))}
           options={[{value:String(DEFAULT_ROTOR_TIME_SCALE),label:'Time-lapse · '+DEFAULT_ROTOR_TIME_SCALE+'×'},{value:'1',label:'Real time · 1×'}]}/></div>}
       <div className="orbital-tools">
+        {commissioned&&mount!=='phobos'&&!active&&!(example&&lens==='handling')&&<button type="button" onClick={()=>{setOverview(!overview);setPose(home);}}>{overview?'Tip camera':'Full tether'}</button>}
         {world&&onToggleCampaign&&<button className="orbital-run" type="button" disabled={clockDisabled} onClick={onToggleCampaign}>{playing?'Pause campaign':'Run campaign'}</button>}
-        {(!exampleReceipt||!feed.settled)&&<button type="button" onClick={toggleCamera}>{previewEnded?'Replay camera':moving?'Pause camera':'Play camera'}</button>}
+        {(!exampleReceipt||!feed.settled)&&<button type="button" onClick={toggleCamera}>{previewEnded&&lens==='handling'?'Replay handoff':previewEnded?'Replay camera':moving?'Pause camera':'Play camera'}</button>}
         <button type="button" aria-label="Zoom out" disabled={pose.zoom<=.7} onClick={()=>zoom(.8)}>−</button>
         <button type="button" aria-label="Zoom in" disabled={pose.zoom>=2.15} onClick={()=>zoom(1.25)}>+</button>
         <button type="button" onClick={()=>setPose(home)}>Reset angle</button>
@@ -227,10 +234,10 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
       </div>
     </div>
     </div>
-    <p className="orbital-caption">{commissioned
-      ?(mount==='earth'?'The four dark tapes seat in separate sockets at the tip and run to the rotating hub. The short amber cable is a service line. Tape width in this close-up illustrates the fitting.':mount==='phobos'?'The lower arm points toward Mars. The upper arm extends from the opposite side of Phobos into space.'
+    <p className="orbital-caption">{overview&&commissioned&&mount!=='phobos'&&'Full tether view enlarges the hardware and tape widths. '}{commissioned
+      ?(mount==='earth'?'The four dark tapes seat in separate sockets at the tip and run to the rotating hub. The short amber cable is a service line. Tape width in this close-up illustrates the fitting.':mount==='phobos'?'The lower arm points toward Mars. The upper arm extends into space. Arm lengths are compressed and terminals enlarged in profile.'
           :'Four load tapes run from the tip sockets to the hub. The camera turns with the tip through its local orbit.')
       :'Survey camera · tether awaiting construction.'} {world&&commissioned&&!exampleReceipt?'Campaign payload capacity '+tetherCapacity(world,mount)+' t. ':''}
-      {exampleReceipt?'Example shipment · Earth → Phobos. Close-up maneuvers play at viewing speed.':example?(mount==='phobos'?'This example places the Mars-facing berth 150 km above Mars. The outward terminal is 3,000 km from the surface of Phobos.':lens==='handling'?'The example compresses one lower pickup, loaded half-turn and upper release into 14 seconds.':'Exterior view at the rotating tip.'): 'Flight times and cargo come from the campaign. Close-up maneuvers play at viewing speed.'} {mount==='earth'&&commissioned&&<><a href="/lab/">Test tether loads in Flight Studio</a> · </>}<a href="/lab/method/#imagery">Imagery credits</a></p>
+      {exampleReceipt?'Example shipment · Earth → Phobos. Close-up maneuvers play at viewing speed.':example?(mount==='phobos'?'This example places the Mars-facing berth 150 km above Mars. The outward terminal is 3,000 km from the surface of Phobos.':lens==='handling'?'The example compresses one lower pickup, loaded half-turn and upper release into 14 seconds.':overview?'Both tips rotate around the hub.':'Exterior view at the rotating tip.'): 'Flight times and cargo come from the campaign. Close-up maneuvers play at viewing speed.'} {mount==='earth'&&commissioned&&<><a href="/lab/">Test tether loads in Flight Studio</a> · </>}<a href="/lab/method/#imagery">Imagery credits</a></p>
   </dialog>;
 }

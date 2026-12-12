@@ -57,3 +57,15 @@ test('the Phobos example captures at the outward terminal and releases from the 
   assert.equal(emptyPhobosBerth({...observing,site:'mars'}),null);
   assert.equal(emptyPhobosBerth({...observing,commissioned:false}),null);
 });
+
+test('both terminal housings fit the home profile, with clearance to spare',()=>{
+  for(const [w,h] of [[1440,800],[390,235],[390,844],[800,390],[1000,1000]]){
+    const frame=phobosFraming(w,h,1,0,0,'anchor');
+    for(const mapped of [true,false])for(const out of [true,false]){
+      const arm=phobosArmPosition(frame,out,mapped);
+      const x=arm.x+Math.sin(arm.angle)*arm.height/2;
+      const y=arm.y-Math.cos(arm.angle)*arm.height/2;
+      assert.ok(arm.height>0 && Math.min(x,y,w-x,h-y)>arm.width/2);
+    }
+  }
+});

@@ -1,3 +1,4 @@
+import type {SpanRig} from './rotor-span.js';
 import {PerspectiveCamera,type Matrix4} from 'three';
 import {createEarthGround} from './earth-ground-camera.js';
 import type {EarthFrame} from '../earth-orbit.js';
@@ -62,9 +63,9 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void,cpuAdapt
       }
       finish(false,true);
     };
-    img.onerror=()=>finish(false,false);img.src='/expeditions/orbit/'+key+'.webp';
+    img.onerror=()=>finish(false,false);img.src='/expeditions/orbit/'+key+'.webp?v=2';
   }
-  return {render(shot:OrbitalShot,elapsed:number,rotorBank=0,earthFrame?:EarthFrame,basis?:Matrix4){
+  return {render(shot:OrbitalShot,elapsed:number,rotorBank=0,earthFrame?:EarthFrame,basis?:Matrix4,span?:SpanRig){
     if(!alive||!host.clientWidth||!host.clientHeight)return;
     const key=shot.site+'-'+(shot.commissioned?'guide':'survey');
     if(key!==selected)select(shot,key);
@@ -77,7 +78,7 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void,cpuAdapt
     const focal=h*zoom/(2*baseLens),aimX=focal*Math.tan(yaw),aimY=focal*Math.tan(pitch);
     ctx.fillStyle=shot.site==='phobos'?'#000':'#020306';ctx.fillRect(0,0,w,h);
     if(earth&&earthFrame&&basis){
-      earth.draw(ctx,w,h,focal,earthFrame,basis,shot.playing);
+      earth.draw(ctx,w,h,span?h/(2*Math.tan(span.view.fov*Math.PI/360)):focal,earthFrame,basis,shot.playing);
     }else if(phobos){
       const mode=phobosView(shot);
       const frame=phobosFraming(w,h,zoom,yaw,pitch,mode);
@@ -88,7 +89,10 @@ export function createOrbitalFallback(host:HTMLElement,repaint:()=>void,cpuAdapt
       }
     }
     const near=shot.transfer??emptyPhobosBerth(shot);
-    if(near){
+    if(span){
+      compositor??=createTransferCompositor();
+      compositor.draw(ctx,span.group,span.view,w,h,shot.playing);
+    }else if(near){
       transfer??=createOrbitalTransfer();
       compositor??=createTransferCompositor();
       transfer.update(near,!!shot.transfer);configureTransferCamera(lens,{...shot,transfer:near},w/h);
