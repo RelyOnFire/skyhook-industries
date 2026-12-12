@@ -114,3 +114,24 @@ test('all seven retired routes and slash variants redirect to existing specific 
     assert.ok(!rules.some(rule => rule[0] === target.pathname), `${source}: redirect chain`);
   }
 });
+
+test('each roadmap question has a reproducible worksheet, working local references and matching draft links',async()=>{
+  const roadmap=await readFile(join(dist,'roadmap/index.html'),'utf8');
+  const briefs=new Set([...roadmap.matchAll(/href="(\/roadmap\/[a-z-]+\/)"/g)].map(m=>m[1]));
+  assert.equal(briefs.size,7);
+  for(const path of briefs){
+    const html=await readFile(join(dist,path,'index.html'),'utf8');
+    const body=html.split('<main id="content">')[1].split('</main>')[0];
+    const urls=[...body.matchAll(/href="([^"]+)"/g)].map(m=>new URL(m[1].replaceAll('&amp;','&'),PUBLIC_ORIGIN));
+    const data=urls.find(u=>u.protocol==='data:');
+    const worksheet=decodeURIComponent(data.pathname.slice(data.pathname.indexOf(',')+1));
+    assert.ok(worksheet.includes(PUBLIC_ORIGIN+path));
+    for(const channel of ['mailto:','https://github.com/']){
+      assert.equal(urls.find(u=>u.href.startsWith(channel))?.searchParams.get('body'),worksheet);
+    }
+    for(const url of urls.filter(u=>u.origin===PUBLIC_ORIGIN)){
+      const target=await readFile(join(dist,url.pathname,'index.html'),'utf8');
+      if(url.hash)assert.ok(target.includes('id="'+url.hash.slice(1)+'"'),url.href);
+    }
+  }
+});

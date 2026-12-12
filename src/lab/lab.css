@@ -26,3 +26,8 @@ a.button-link.primary { color: #07131c; }
 .study-point .study-label-box { fill: #122c3d; stroke: #78cfdc; stroke-width: 1; }
 .study-plot .study-point .study-result-number { fill: #e7fcff; font-weight: 600; pointer-events: none; }
 .study-point:hover .study-label-box, .study-point:focus-visible .study-label-box { stroke: #fff; stroke-width: 2.5; fill: #234b5e; }
+
+/* Readable descriptions without enlarging the plotted data or instruments. */
+.lab-workspace :is(.control-hint,.material-card p,.recovery-options small,.extended-switch small,.coast-explainer p,.design-summary>p),
+.guide :is(.guide-meta,.guide-nav>span,.guide-ending,th),
+.lab-workspace .engineering-controls summary {font-size:13px;line-height:1.5;overflow-wrap:anywhere}

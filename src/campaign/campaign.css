@@ -250,3 +250,4 @@
 .campaign .schedule-guide b{color:#f3b88f}
 .campaign .guided-service button{color:#12191c;background:#f0b285}
 .campaign .guided-service button:hover:not(:disabled){background:#ffc49c}
+.campaign :is(.outlook-note,.outlook-scenario-note,.solar-facilities small,.traffic-filters label,.dispatch-action .campaign-hint,.orbital-caption,.phobos-stations small,.campaign-empty){font-size:13px;line-height:1.5}

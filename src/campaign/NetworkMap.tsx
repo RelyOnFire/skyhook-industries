@@ -74,6 +74,15 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onCh
     if(next==='orbital')url.searchParams.set('site',site);else url.searchParams.delete('site');
     history.replaceState(history.state,'',url);
   };
+  // The tabs can be visible while the lazy canvas below them is entirely
+  // offscreen. Reveal the chosen view on explicit input only. Observers
+  // still suspend rendering when the visitor scrolls away.
+  function openCamera(button:HTMLButtonElement){
+    changeView('orbital');
+    if(button.getBoundingClientRect().bottom>window.innerHeight-300){
+      button.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    }
+  }
   // Have the receiving camera ready before the target drops out of transit.
   useEffect(()=>{
     if(view==='3d'&&tracked?.startsWith('cargo-'))void loadOrbitalView().catch(()=>{});
@@ -127,7 +136,7 @@ export default function NetworkMap({world,selected,onSelect,tracked,onTrack,onCh
     <div className="map-view-switch" role="group" aria-label="Network display">
       <button disabled={!viewReady} aria-pressed={!exampleFlight&&view==='map'} onClick={()=>changeView('map')}>Route map</button>
       <button disabled={!viewReady} aria-pressed={!exampleFlight&&view==='3d'} onClick={()=>changeView('3d')}>3D system</button>
-      <button disabled={!viewReady} aria-pressed={!exampleFlight&&view==='orbital'} onClick={()=>changeView('orbital')}>Orbital camera</button>
+      <button disabled={!viewReady} aria-pressed={!exampleFlight&&view==='orbital'} onClick={e=>openCamera(e.currentTarget)}>Orbital camera</button>
     </div>
     {world&&onWatch&&<div className="map-actions"><a className="map-capture-link" href="/lab/campaign/capture/">Fly Capture station ↗</a><button type="button" onClick={()=>onWatch('earth')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Earth launch</button><button type="button" onClick={()=>onWatch('moon')} aria-haspopup="dialog"><span aria-hidden="true">▶</span> Explore Moon launch</button></div>}
     {!world&&!exampleFlight&&view==='map'&&<div className="map-actions example-route"><button type="button" onClick={()=>setExampleFlight({expanded:false})}>Follow example payload</button><small>Earth → Phobos · 3 t equipment</small></div>}

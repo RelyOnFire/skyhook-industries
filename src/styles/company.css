@@ -220,3 +220,11 @@
   .company-page .gate { grid-template-columns: minmax(0, 1fr); }
   .company-page .gate aside { grid-column: 1; }
 }
+
+/* Keep technical notes and source labels readable alongside the main text. */
+.company-page :is(.hard-row span,.hard-row b,.chapter-label,.principle b,.gate > span,.fact-row small),
+.company-page .page-hero .eyebrow { font-size: 13px; line-height: 1.6; }
+.company-page .gate aside, .company-page figcaption { font-size: 15px; line-height: 1.55; }
+.company-page .gate p, .company-page .fact-row p { font-size: 16px; line-height: 1.65; }
+.site-footer .footer-nav a { font-size: 15px; line-height: 1.6; }
+:where(main,footer) :is(a,button,summary):focus-visible { outline: 2px solid #efa477; outline-offset: 4px; }

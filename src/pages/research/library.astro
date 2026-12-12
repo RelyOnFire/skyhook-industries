@@ -1,6 +1,13 @@
 ---
 import ProductionLayout from '../../layouts/ProductionLayout.astro';
 
+const topics=[
+  {name:'Aircraft handoff',href:'/lab/cardio/',tool:'Explore the CardioRotovator'},
+  {name:'Aircraft handoff',href:'/roadmap/capture-load/',tool:'Investigate capture loads'},
+  {name:'Aircraft handoff',href:'/lab/capture/',tool:'Estimate stopping force'},
+  {name:'Tether mechanics',href:'/roadmap/line-damage/',tool:'Study load redistribution'},
+  {name:'Lunar transport',href:'/lab/lunar/',tool:'Run a lunar transfer'},
+];
 const papers = [
   {
     id: 'hastol-cardiorotovator', date: 'November 1999', kind: 'NIAC Fellows Meeting',
@@ -46,16 +53,23 @@ const papers = [
     <p>Read the papers behind the Skyhook concept, from the first HASTOL aircraft studies to a two-tether route to the Moon. These original PDFs are hosted here with the authors’ permission.</p>
   </section>
   <section class="paper-section library-shelf" aria-label="Research papers">
-    {papers.map(paper => {
+    <div class="paper-filter" hidden>
+      <label for="paper-topic">Filter by topic</label>
+      <select id="paper-topic"><option value="">All topics</option>{[...new Set(topics.map(t=>t.name))].map(name=><option>{name}</option>)}</select>
+      <span role="status">5 papers</span>
+    </div>
+    {papers.map((paper,i) => {
+      const topic=topics[i];
       const pdf = `/research/papers/${paper.id}.pdf`;
       return (
-        <article class="library-paper" id={paper.id}>
+        <article class="library-paper" id={paper.id} data-topic={topic.name}>
           <div class="cover"><img src={`/studies/paper-covers/${paper.id}.webp`} alt="" loading="lazy" decoding="async" /></div>
           <div>
             <p class="paper-type">{paper.date} · {paper.kind}</p>
             <h2><a href={pdf}>{paper.title}</a></h2>
             <p class="credit">{paper.credit}</p>
             <p class="paper-note">{paper.note}</p>
+            <p class="related"><a href={topic.href}>{topic.tool} →</a></p>
             {paper.id === 'cislunar-tether-transport' && <p class="related">Companion reading · <a href="https://www.niac.usra.edu/files/studies/final_report/7Hoyt.pdf">NIAC Phase I final report (154 pages)</a></p>}
           </div>
           <div class="paper-actions">
@@ -83,7 +97,7 @@ const papers = [
   .library-paper + .library-paper { border-top: 1px solid #38454b; }
   .cover { aspect-ratio: 1; background: #192226; border: 1px solid #354249; display: grid; place-items: center; padding: 8%; }
   .cover img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-  .paper-type, .paper-actions span { font: 12px/1.55 var(--mono); }
+  .paper-type, .paper-actions span { font: 13px/1.55 var(--mono); }
   .paper-type { margin: 0 0 9px; color: #efa477; }
   :global(.company-page) .library-paper h2 { max-width: 38ch; margin: 0 0 10px; font-size: clamp(22px, 2.4vw, 32px); }
   :global(.company-page main) .library-paper h2 a { color: #e4ebed; text-decoration: none; }
@@ -104,3 +118,30 @@ const papers = [
     .paper-actions { grid-column: 1; }
   }
 </style>
+<style>
+  .library-paper[hidden]{display:none}
+  .paper-filter:not([hidden]){display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:22px 0;border-bottom:1px solid #38454b;font:16px/1.5 var(--sans)}
+  .paper-filter select{background:#192226;color:#e4ebed;border:1px solid #61747c;padding:9px 14px;border-radius:4px;min-height:44px;font:inherit;max-width:100%}
+  .paper-filter span{color:#bbced5;font-size:14px}
+</style>
+<script>
+  const filter=document.querySelector<HTMLElement>('.paper-filter')!;
+  const select=filter.querySelector('select')!;
+  const papers=document.querySelectorAll<HTMLElement>('.library-paper');
+  function update(){
+    let count=0;
+    for(const paper of papers){
+      paper.hidden=!!select.value&&paper.dataset.topic!==select.value;
+      if(!paper.hidden)count++;
+    }
+    filter.querySelector('span')!.textContent=count===1?'1 paper':count+' papers';
+  }
+  select.addEventListener('change',update);
+  function revealPaper(){
+    if(Array.from(papers).some(p=>p.id===location.hash.slice(1)&&p.hidden)){
+      select.value='';update();document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange',revealPaper);
+  filter.hidden=false;update();revealPaper();
+</script>

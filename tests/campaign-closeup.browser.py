@@ -359,6 +359,9 @@ def main():
             expect(camera.get_by_text('Saved in this browser', exact=True)).to_be_visible()
             before = records(camera)
             tab = camera.get_by_role('button', name='Orbital camera', exact=True)
+            if graphics=='software':
+                # Reproduce a phone with only the switch visible at the fold.
+                tab.evaluate("el=>el.scrollIntoView({block:'end',behavior:'instant'})")
             tab.click()
             expect(tab).to_have_attribute('aria-pressed', 'true')
             expect(target).to_have_attribute('data-value', 'earth')
@@ -370,6 +373,7 @@ def main():
                 return host
 
             earth = surface(camera, 'Earth', graphics)
+            expect(earth).to_be_in_viewport()
             earth.locator('canvas').screenshot(path=str(out / f'orbital-earth-{graphics}-{width}.png'))
             camera.get_by_role('button', name='Expand', exact=True).click()
             dialog = camera.get_by_role('dialog', name='Expanded orbital camera', exact=True)
