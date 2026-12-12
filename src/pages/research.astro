@@ -1,24 +1,31 @@
 ---
+import ReportOpening from '../components/ReportOpening.astro';
 import ProductionLayout from '../layouts/ProductionLayout.astro';
 ---
 <ProductionLayout title="Research — Skyhook Industries" description="Primary research and flight heritage behind rotating momentum-exchange tethers, electrodynamic reboost, tether deployment and payload capture.">
-  <section class="page-hero paper-hero">
+  <ReportOpening>
     <p class="eyebrow">Research record</p>
     <h1>What flew. What was studied. What remains.</h1>
-    <p>The useful question is not whether “space tethers” exist as an idea. It is which parts of a transportation-scale Skyhook have already been demonstrated, which were analyzed in serious aerospace studies, and which still belong to the engineering program ahead.</p>
-  </section>
+    <p>Use the flight records and original papers to check what has been demonstrated. To work on the current designs, start with the <a href="/lab/capture/">capture-load calculation</a>, the <a href="/research/dyson-swarm/">solar collector study</a> or the <a href="/roadmap/#open-questions">open research questions</a>.</p>
+    <p><a href="/research/materials/">Tether Materials Observatory →</a> · <a href="/research/changelog/">Engineering changelog</a></p>
+    <a class="cta" href="/research/library/">Browse the PDF library →</a>
+    <Fragment slot="figure">
+      <img class="archival-print" src="/studies/sts075-701-087.webp" width="999" height="1024" alt="The spherical TSS-1R satellite on Columbia’s deployment boom, photographed from the orbiter" />
+      <figcaption><b>TSS-1R aboard Columbia · 1996</b><a href="https://www.nasa.gov/image-detail/amf-sts075-701-087/">NASA / JSC photograph ↗</a></figcaption>
+    </Fragment>
+  </ReportOpening>
 
   <section class="paper-section">
     <div class="section-grid">
-      <p class="chapter-label">01 / Flight heritage</p>
+      <p class="chapter-label">01 / Demonstrated</p>
       <div>
         <h2>Tethers have flown in orbit.</h2>
         <p class="lede">The flight record is real but specific. It demonstrates deployment, dynamics, electrodynamic interaction and tether-assisted momentum exchange—not the complete high-speed capture-and-reuse system proposed here.</p>
         <div class="fact-table">
-          <div class="fact-row"><b>SEDS-1 / 1993</b><p>NASA’s Small Expendable Deployer System successfully deployed a 20 km tether and used it to deorbit an end mass.</p><small>Flight heritage</small></div>
-          <div class="fact-row"><b>SEDS-2 / 1994</b><p>A second 20 km deployment demonstrated controlled deployment and local-vertical stabilization before the tether was severed 3.7 days later.</p><small>Flight heritage</small></div>
-          <div class="fact-row"><b>TSS-1R / 1996</b><p>The Tethered Satellite System Reflight deployed about 19.7 km of conducting tether. NASA measured roughly 3.5 kV and 480 mA before the tether failed.</p><small>Flight heritage</small></div>
-          <div class="fact-row"><b>YES2 / 2007</b><p>ESA’s Young Engineers’ Satellite 2 deployed essentially its full ~32 km tether. Post-flight orbital evidence indicated that the Fotino capsule was released and entered the atmosphere, although the capsule was not recovered.</p><small>Flight heritage</small></div>
+          <div class="fact-row"><b>SEDS-1 / 1993</b><p>NASA’s Small Expendable Deployer System successfully deployed a 20 km tether and used it to deorbit an end mass.</p><small>Demonstrated</small></div>
+          <div class="fact-row"><b>SEDS-2 / 1994</b><p>A second 20 km deployment demonstrated controlled deployment and local-vertical stabilization before the tether was severed 3.7 days later.</p><small>Demonstrated</small></div>
+          <div class="fact-row"><b>TSS-1R / 1996</b><p>The Tethered Satellite System Reflight deployed about 19.7 km of conducting tether. NASA measured roughly 3.5 kV and 480 mA before the tether failed.</p><small>Demonstrated</small></div>
+          <div class="fact-row"><b>YES2 / 2007</b><p>ESA’s Young Engineers’ Satellite 2 deployed essentially its full ~32 km tether. Post-flight orbital evidence indicated that the Fotino capsule was released and entered the atmosphere, although the capsule was not recovered.</p><small>Demonstrated</small></div>
         </div>
       </div>
     </div>
@@ -26,7 +33,7 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
 
   <section class="dark-section">
     <div class="section-grid">
-      <p class="chapter-label">02 / Transportation studies</p>
+      <p class="chapter-label">02 / Engineering Proposal</p>
       <div>
         <h2>Researchers studied the machine, not just the tether.</h2>
         <p class="body-copy">HASTOL examined a hypersonic aircraft rendezvousing with a rotating tether at the edge of the atmosphere. MXER studies treated a momentum-exchange tether as a reusable upper-stage facility and coupled payload capture to electrodynamic reboost. Hoyt and Uphoff developed a separate cislunar tether architecture and formalized damage-tolerant multiline tether structures.</p>
@@ -58,7 +65,7 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
             <span class="source-type">NASA NTRS</span><div><h3>Electrodynamic Bare Tether Systems as a Thruster for the MXER Project</h3><p>Examines electrodynamic tether design and performance as the recovery/reboost element of a momentum-exchange facility.</p></div><span class="source-year">2006 ↗</span>
           </a>
           <a class="source" href="https://www.niac.usra.edu/files/studies/final_report/7Hoyt.pdf">
-            <span class="source-type">NIAC / AIAA</span><div><h3>Cislunar Tether Transport System — Hoyt & Uphoff</h3><p>A separate two-tether Earth–Moon transportation architecture; also relevant for rotating-tether mechanics and damage-tolerant tether concepts.</p></div><span class="source-year">1999 ↗</span>
+            <span class="source-type">NIAC / Phase I</span><div><h3>Cislunar Tether Transport System — final report</h3><p>Tethers Unlimited’s 154-page study of an Earth–Moon transportation architecture using two rotating tethers.</p></div><span class="source-year">1999 ↗</span>
           </a>
           <a class="source" href="https://ntrs.nasa.gov/api/citations/19980018321/downloads/19980018321.pdf?attachment=true">
             <span class="source-type">NASA</span><div><h3>Tethers in Space Handbook</h3><p>Flight history, tether dynamics, deployers, electrodynamics, materials and multiline/Hoytether concepts.</p></div><span class="source-year">1997 ↗</span>
@@ -107,13 +114,32 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
     <div class="section-grid">
       <p class="chapter-label">05 / Claim standard</p>
       <div>
-        <h2>Four labels. No blurred boundaries.</h2>
+        <h2>How to read the evidence</h2>
+        <p><a href="/research/changelog/">Engineering changelog and model assumptions →</a></p>
         <div class="sequence">
-          <div class="sequence-row"><b>A</b><strong>FLIGHT HERITAGE</strong><span>Measured or demonstrated in space.</span></div>
-          <div class="sequence-row"><b>B</b><strong>PRIOR RESEARCH</strong><span>Modeled or analyzed in credible aerospace literature.</span></div>
-          <div class="sequence-row"><b>C</b><strong>SKYHOOK STUDY</strong><span>A present architectural choice being explored by Skyhook Industries.</span></div>
-          <div class="sequence-row"><b>D</b><strong>OPEN TARGET</strong><span>A number or feature that still depends on modeling, testing or material performance.</span></div>
+          {['Demonstrated','Published Lab Result','Calculated Model','Engineering Proposal','Long-Term Speculation'].map((name,i)=><div class="sequence-row"><b>{i+1}</b><strong>{name}</strong><span>{['Documented operation within its tested envelope.','Measured on a particular specimen.','Derived from a stated set of assumptions.','A design awaiting test.','A possible outcome beyond current evidence.'][i]}</span></div>)}
         </div>
+      </div>
+    </div>
+  </section>
+  <section class="paper-section" id="comet-resources">
+    <div class="section-grid">
+      <p class="chapter-label">06 / Water and small bodies</p>
+      <div>
+        <h2>A resource that could also provide thrust.</h2>
+        <p class="lede">The Finlay mission study brings together comet observations, containment concepts and water propulsion. These sources support different parts of the idea at different scales.</p>
+        <div class="source-list">
+          <a class="source" href="https://www.nasa.gov/general/apis-asteroid-provided-in-situ-supplies-100mt-of-water-from-a-single-falcon-9/">
+            <span class="source-type">NIAC / concept study</span><div><h3>APIS — Asteroid Provided In-Situ Supplies</h3><p>TransAstra's concept encloses a small asteroid, extracts water with concentrated sunlight and uses water propulsion to return the harvested resource to lunar orbit. It studies water delivery, not capture of an entire comet.</p></div><span class="source-year">2015 ↗</span>
+          </a>
+          <a class="source" href="https://ntrs.nasa.gov/citations/20190027057">
+            <span class="source-type">NASA / ground demonstration</span><div><h3>WINE — The World Is Not Enough</h3><p>A NASA, Honeybee Robotics and Florida Space Institute prototype demonstrated water extraction from regolith simulant, collection and steam thrust in a vacuum chamber. The demonstration concerns a small robotic vehicle.</p></div><span class="source-year">2019 ↗</span>
+          </a>
+          <a class="source" href="https://arxiv.org/abs/1510.06645">
+            <span class="source-type">Observational research</span><div><h3>Bangs and Meteors from the Quiet Comet 15P/Finlay</h3><p>Ye and colleagues analyze Finlay's 2014–2015 outbursts using observations and a dust model. Its activity provides context for reconnaissance and containment; model assumptions are not a measured whole-nucleus mass or water inventory.</p></div><span class="source-year">2015 ↗</span>
+          </a>
+        </div>
+        <a class="cta light" href="/missions/finlay/">Explore the mission and its calculations →</a>
       </div>
     </div>
   </section>

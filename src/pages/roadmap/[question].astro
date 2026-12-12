@@ -1,0 +1,80 @@
+---
+import {earthAltitudes,atmosphereSource} from '../../simulation/earth-altitudes.js';
+import ProductionLayout from '../../layouts/ProductionLayout.astro';
+import {challenges} from '../../site/challenges';
+export function getStaticPaths(){
+  return challenges.map((q,i)=>({params:{question:q.id},props:{q,i}}));
+}
+const {q,i}=Astro.props;
+const title=q.area+' — '+q.title;
+const outline=[
+  '# '+title,
+  new URL(Astro.url.pathname,Astro.site).href,
+  '## Method and assumptions\nModel revision, case link, input data and steps to reproduce',
+  '## Evidence\n'+q.evidence,
+  '## Results\nExpected and observed values, uncertainty and limitations',
+  '## Sources\nPublic links to measurements, code or publications',
+  '## Recommendation\nWhich decision changes and what remains open?'
+].join('\n\n');
+const issue=new URL('https://github.com/RelyOnFire/skyhook-industries/issues/new');
+issue.searchParams.set('title',title);
+issue.searchParams.set('body',outline);
+const email='mailto:skyhookindustries@protonmail.com?subject='+encodeURIComponent(title)+'&body='+encodeURIComponent(outline);
+const next=challenges[(i+1)%challenges.length];
+---
+<ProductionLayout title={title+' — Skyhook Industries'} description={q.summary}>
+  <header class="page-hero brief">
+    <a class="eyebrow" href={'/roadmap/#'+q.id}>← Open questions</a>
+    <p class="brief-id">Engineering Proposal · Research brief {String(i+1).padStart(2,'0')} / {q.area}</p>
+    <h1>{q.title}</h1>
+    <p>{q.summary}</p><p><a href="/research/materials/">Tether Materials Observatory →</a></p>
+    <div class="tools"><a class="cta" href={q.href}>{q.tool} →</a><a href={q.reference}>{q.source}</a></div>
+  </header>
+    {q.id==='line-damage'&&<section class="paper-section" id="atomic-oxygen"><div class="section-grid">
+    <p class="chapter-label">Demonstrated · flight coupon</p>
+    <div><h2>What happens on repeated low passes?</h2>
+    <p class="body-copy"><a href="https://ntrs.nasa.gov/citations/20090034484">NASA MISSE 2, Table I</a> measured a pyrolytic graphite erosion yield of 4.15 × 10⁻²⁵ cm³ per incident oxygen atom. Multiply by fluence in atoms/cm² to obtain recession in cm. A graphite coupon cannot establish a graphene line lifetime.</p>
+    <p class="body-copy">An Earth elevator continuously spans low orbit while its climber transits it. A rotating tip can repeatedly enter the thermosphere near 150 km.</p>
+    <p class="body-copy">{earthAltitudes} <a href={atmosphereSource}>US Standard Atmosphere 1976 ↗</a> <a href="/reference-architecture/">Reference geometry ↗</a></p>
+    <p class="body-copy">Integrate oxygen density times incident normal speed over each pass, then sum the passes. Model aerodynamic heating separately from chemical recession.</p>
+    <p class="body-copy">Compare intact basal planes, cut edges, vacancies and stressed joints at representative energy, incidence and temperature. Edge attack can dominate, while the basal plane can also react. Measure residual tensile strength after cycling. <a href="https://doi.org/10.1021/jp111962k">Vinogradov et al.</a> · <a href="https://www.isec.org/space-elevator-newsletter-2025-december">Adrian Nixon’s exposure analysis</a>.</p>
+    </div>
+  </div></section>}
+  {q.id==='collector-heat'&&<p class="page-hero"><a href="/research/dyson-swarm/#cooling">Compare heat rejection architectures →</a></p>}
+  {q.id==='tether-strength'&&<p class="page-hero"><a href="/roadmap/#pathfinder">From proof specimens to Pathfinder 2 →</a></p>}
+  <section class="paper-section">
+    <div class="section-grid">
+      <p class="chapter-label">Investigation</p>
+      <div>
+        <h2>What to compare</h2>
+        <div class="steps">
+          {['Starting point','Method','What to record','Decision'].map((step,j)=>
+            <div class="step"><h3>{step}</h3><p>{[q.baseline,q.task,q.evidence+'.',q.decision][j]}</p></div>)}
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="dark-section" id="contribute">
+    <div class="section-grid">
+      <p class="chapter-label">Contribute</p>
+      <div>
+        <h2>Share a result</h2>
+        <p class="lede">Use the worksheet to record your case. Both draft links include the question and the requested measurements. You can edit the draft before sending it.</p>
+        <a class="cta" href={'data:text/markdown;charset=utf-8,'+encodeURIComponent(outline)} download={'skyhook-'+q.id+'.md'}>Download worksheet (.md) ↓</a>
+        <div class="drafts"><a href={issue.href}>Draft a public GitHub issue ↗</a><a href={email}>Draft an email ↗</a></div>
+        <p class="body-copy">Only share material you have permission to publish. Keep confidential or restricted information out of both channels.</p>
+        <div class="another"><a href={'/roadmap/'+next.id+'/'}>Next question · {next.title} →</a></div>
+      </div>
+    </div>
+  </section>
+</ProductionLayout>
+<style>
+  .brief .brief-id{margin-top:32px;font:14px/1.6 var(--mono);color:#aac9cc}
+  .tools,.drafts{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;margin-top:24px}
+  .tools .cta{margin:0}
+  .step{display:grid;grid-template-columns:145px 1fr;gap:16px;border-top:1px solid #35434a;padding:24px 0}
+  .step h3{margin:0;color:#efb18d;font:500 16px/1.65 var(--sans)}
+  .step p{margin:0;max-width:65ch;color:#d4dfe2;font:17px/1.65 var(--sans)}
+  .another{padding-top:24px;margin-top:40px;border-top:1px solid #35434a}
+  @media(max-width:680px){.step{grid-template-columns:1fr;gap:6px}.step p{font-size:16px}}
+</style>

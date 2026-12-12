@@ -1,0 +1,23 @@
+---
+import ProductionLayout from '../../layouts/ProductionLayout.astro';
+import '../../styles/materials.css';
+---
+<ProductionLayout title="Engineering Changelog & Model Assumptions — Skyhook Industries" description="What changed in the engineering tools, which assumptions matter and what would justify updating the models.">
+<div class="materials">
+<header><a href="/research/">Research</a> / Model record
+<h1>Engineering Changelog &amp; Model Assumptions</h1>
+<p>12 December 2026 · Preview review</p></header>
+<section><h2>Materials screen · revision 1</h2>
+<p><a href="/research/materials/">Compare seven cases</a> using the v0.4 mass budget for free rotors, the P1 peak load for anchored Phobos and a matched taper limit for the stationary elevator. Each threshold depends on the chosen geometry. No continuous space-qualified line has been assumed.</p>
+<p>The new handoff uses Flight Studio’s existing custom material fields. It multiplies stress by manufacturing, splice, cycling and environment retention once. Studio then divides by the safety factor. Exports retain effective inputs. Keep the original material link for provenance.</p>
+<p><a href="/reference-architecture/">Earth reference v0.4</a> uses an ideal taper and a 100 km low point. <a href="/lab/method/">Flight Studio</a> uses a rigid distributed body and discrete load samples. A short relay can clear its stress check while the full reference fails its mass budget. <a href="/lab/capture/">Capture loads</a> are a separate work and stroke estimate.</p>
+<p><a href="/research/dyson-swarm/">Collector study</a> retains a steady radiative balance. Active cooling, droplet collection and thermal gradients are research questions. <a href="/roadmap/#pathfinder">Pathfinder 2</a> is a proposed experiment. No mission has been scheduled here.</p>
+<p>Expeditions now shares visibility controls with the Lab. Its <a href="/lab/campaign/method/">campaign economy and camera playback</a> illustrate operations. They supply no evidence of orbital feasibility.</p></section>
+<section><h2>How to read a claim</h2>
+<ul><li><b>Demonstrated</b> — a documented event or article of hardware, limited to its tested conditions.</li>
+<li><b>Published Lab Result</b> — a measured specimen, with its test method and scale.</li>
+<li><b>Calculated Model</b> — a result that changes with explicit inputs.</li>
+<li><b>Engineering Proposal</b> — a design or experiment awaiting verification.</li>
+<li><b>Long-Term Speculation</b> — an extrapolation beyond validated systems.</li></ul>
+<p>To challenge a value, send the <a href="/contact/#engineering">source, specimen dimensions, uncertainty and reproducible calculation</a>. A missing primary measurement stays outside the default material inputs.</p></section>
+</div></ProductionLayout>
