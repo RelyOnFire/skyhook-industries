@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -10,6 +11,8 @@ function ThreeView({result,clock,mode,onFailure}:{result:T4Result;clock:RefObjec
   const host=useRef<HTMLDivElement>(null),label=useRef<HTMLSpanElement>(null),current=useRef(result),view=useRef(mode),api=useRef<{reset:()=>void;zoom:(f:number)=>void}|null>(null);
   current.current=result;view.current=mode;
   useEffect(()=>{
+    const frames=visibleFrames(host.current!);
+
     const root=host.current!;root.dataset.surface='loading';delete root.dataset.clouds;let renderer:T.WebGLRenderer;
     try{renderer=new T.WebGLRenderer({antialias:true,alpha:true});}catch{onFailure();return;}
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setClearColor(0x080b0d,0);renderer.outputColorSpace=T.SRGBColorSpace;
@@ -34,7 +37,7 @@ function ThreeView({result,clock,mode,onFailure}:{result:T4Result;clock:RefObjec
     const resize=new ResizeObserver(()=>{const box=root.getBoundingClientRect();if(!box.width||!box.height)return;renderer.setSize(box.width,box.height);camera.aspect=box.width/box.height;camera.fov=2*Math.atan(Math.tan(Math.PI/10)*Math.max(1,1.4/camera.aspect))*180/Math.PI;camera.updateProjectionMatrix();dirty=true;});resize.observe(root);
     const lost=(e:Event)=>{e.preventDefault();onFailure();};renderer.domElement.addEventListener('webglcontextlost',lost);
     let raf=0,old:T4Result|null=null,last=-1,lastView='';
-    const draw=()=>{raf=requestAnimationFrame(draw);if(document.hidden||!root.clientWidth)return;
+    const draw=()=>{raf=frames.request(draw);if(document.hidden||!root.clientWidth)return;
       const r=current.current,t=clock.current;
       if(old!==r){old=r;last=-1;setLine(track,r.frames.filter((_,i)=>i%3===0).map(f=>point([f.s[0],f.s[1]])));setLine(path,r.frames.filter(f=>f.cargo).map(f=>point(f.cargo!)));reset();}
       if(lastView!==view.current){lastView=view.current;reset();}
@@ -52,7 +55,7 @@ function ThreeView({result,clock,mode,onFailure}:{result:T4Result;clock:RefObjec
       if(label.current){const v=pivot.position.clone().project(camera),ray=pivot.position.clone().sub(camera.position),along=Math.max(0,Math.min(1,-camera.position.dot(ray)/ray.lengthSq())),occluded=camera.position.clone().addScaledVector(ray,along).length()<1;
         label.current.hidden=occluded||Math.abs(v.x)>.9||Math.abs(v.y)>.85||v.z>1||v.z< -1;label.current.style.left=`${Math.max(8,Math.min(root.clientWidth-label.current.offsetWidth-8,(v.x+1)*root.clientWidth/2+12))}px`;label.current.style.top=`${(1-v.y)*root.clientHeight/2-30}px`;}
       renderer.render(scene,camera);last=t;dirty=false;
-    };draw();return()=>{cancelAnimationFrame(raf);resize.disconnect();controls.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost);scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Line||o instanceof T.Points){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});renderer.dispose();renderer.domElement.remove();api.current=null;};
+    };draw();return()=>{frames.cancel(raf);resize.disconnect();controls.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost);scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Line||o instanceof T.Points){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});renderer.dispose();renderer.domElement.remove();api.current=null;};
   },[]);
   return <div className="phobos-three t4-three" ref={host}><span className="phobos-world-label" ref={label}>PIVOT <small>Free hinge · two stages</small></span><div className="phobos-camera"><button onClick={()=>api.current?.zoom(.75)} aria-label="Zoom in">+</button><button onClick={()=>api.current?.zoom(1.33)} aria-label="Zoom out">−</button><button onClick={()=>api.current?.reset()}>Reset camera</button></div></div>;
 }

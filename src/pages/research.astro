@@ -7,6 +7,7 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
     <p class="eyebrow">Research record</p>
     <h1>What flew. What was studied. What remains.</h1>
     <p>Use the flight records and original papers to check what has been demonstrated. To work on the current designs, start with the <a href="/lab/capture/">capture-load calculation</a>, the <a href="/research/dyson-swarm/">solar collector study</a> or the <a href="/roadmap/#open-questions">open research questions</a>.</p>
+    <p><a href="/research/materials/">Tether Materials Observatory →</a> · <a href="/research/changelog/">Engineering changelog</a></p>
     <a class="cta" href="/research/library/">Browse the PDF library →</a>
     <Fragment slot="figure">
       <img class="archival-print" src="/studies/sts075-701-087.webp" width="999" height="1024" alt="The spherical TSS-1R satellite on Columbia’s deployment boom, photographed from the orbiter" />
@@ -16,15 +17,15 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
 
   <section class="paper-section">
     <div class="section-grid">
-      <p class="chapter-label">01 / Flight heritage</p>
+      <p class="chapter-label">01 / Demonstrated</p>
       <div>
         <h2>Tethers have flown in orbit.</h2>
         <p class="lede">The flight record is real but specific. It demonstrates deployment, dynamics, electrodynamic interaction and tether-assisted momentum exchange—not the complete high-speed capture-and-reuse system proposed here.</p>
         <div class="fact-table">
-          <div class="fact-row"><b>SEDS-1 / 1993</b><p>NASA’s Small Expendable Deployer System successfully deployed a 20 km tether and used it to deorbit an end mass.</p><small>Flight heritage</small></div>
-          <div class="fact-row"><b>SEDS-2 / 1994</b><p>A second 20 km deployment demonstrated controlled deployment and local-vertical stabilization before the tether was severed 3.7 days later.</p><small>Flight heritage</small></div>
-          <div class="fact-row"><b>TSS-1R / 1996</b><p>The Tethered Satellite System Reflight deployed about 19.7 km of conducting tether. NASA measured roughly 3.5 kV and 480 mA before the tether failed.</p><small>Flight heritage</small></div>
-          <div class="fact-row"><b>YES2 / 2007</b><p>ESA’s Young Engineers’ Satellite 2 deployed essentially its full ~32 km tether. Post-flight orbital evidence indicated that the Fotino capsule was released and entered the atmosphere, although the capsule was not recovered.</p><small>Flight heritage</small></div>
+          <div class="fact-row"><b>SEDS-1 / 1993</b><p>NASA’s Small Expendable Deployer System successfully deployed a 20 km tether and used it to deorbit an end mass.</p><small>Demonstrated</small></div>
+          <div class="fact-row"><b>SEDS-2 / 1994</b><p>A second 20 km deployment demonstrated controlled deployment and local-vertical stabilization before the tether was severed 3.7 days later.</p><small>Demonstrated</small></div>
+          <div class="fact-row"><b>TSS-1R / 1996</b><p>The Tethered Satellite System Reflight deployed about 19.7 km of conducting tether. NASA measured roughly 3.5 kV and 480 mA before the tether failed.</p><small>Demonstrated</small></div>
+          <div class="fact-row"><b>YES2 / 2007</b><p>ESA’s Young Engineers’ Satellite 2 deployed essentially its full ~32 km tether. Post-flight orbital evidence indicated that the Fotino capsule was released and entered the atmosphere, although the capsule was not recovered.</p><small>Demonstrated</small></div>
         </div>
       </div>
     </div>
@@ -32,7 +33,7 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
 
   <section class="dark-section">
     <div class="section-grid">
-      <p class="chapter-label">02 / Transportation studies</p>
+      <p class="chapter-label">02 / Engineering Proposal</p>
       <div>
         <h2>Researchers studied the machine, not just the tether.</h2>
         <p class="body-copy">HASTOL examined a hypersonic aircraft rendezvousing with a rotating tether at the edge of the atmosphere. MXER studies treated a momentum-exchange tether as a reusable upper-stage facility and coupled payload capture to electrodynamic reboost. Hoyt and Uphoff developed a separate cislunar tether architecture and formalized damage-tolerant multiline tether structures.</p>
@@ -113,12 +114,10 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
     <div class="section-grid">
       <p class="chapter-label">05 / Claim standard</p>
       <div>
-        <h2>Four labels. No blurred boundaries.</h2>
+        <h2>How to read the evidence</h2>
+        <p><a href="/research/changelog/">Engineering changelog and model assumptions →</a></p>
         <div class="sequence">
-          <div class="sequence-row"><b>A</b><strong>FLIGHT HERITAGE</strong><span>Measured or demonstrated in space.</span></div>
-          <div class="sequence-row"><b>B</b><strong>PRIOR RESEARCH</strong><span>Modeled or analyzed in credible aerospace literature.</span></div>
-          <div class="sequence-row"><b>C</b><strong>SKYHOOK STUDY</strong><span>A present architectural choice being explored by Skyhook Industries.</span></div>
-          <div class="sequence-row"><b>D</b><strong>OPEN TARGET</strong><span>A number or feature that still depends on modeling, testing or material performance.</span></div>
+          {['Demonstrated','Published Lab Result','Calculated Model','Engineering Proposal','Long-Term Speculation'].map((name,i)=><div class="sequence-row"><b>{i+1}</b><strong>{name}</strong><span>{['Documented operation within its tested envelope.','Measured on a particular specimen.','Derived from a stated set of assumptions.','A design awaiting test.','A possible outcome beyond current evidence.'][i]}</span></div>)}
         </div>
       </div>
     </div>

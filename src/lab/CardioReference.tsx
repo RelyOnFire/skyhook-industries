@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import PlanetDisc from '../visuals/PlanetDisc.js';
 import {useEffect,useMemo,useState} from 'react';
 import {EARTH} from '../simulation/engine.js';
@@ -32,15 +33,17 @@ export default function CardioReference({units}:{units:StudioUnits}){
   const invalid=bad.length>0||!geometry;
   useEffect(()=>{setBad([]);setGeneration(value=>value+1);},[units.distance]);
   useEffect(()=>{
+    const frames=visibleFrames('.cardio-reference');
+
     if(!playing||!geometry||invalid)return;
     let request=0,last=performance.now(),elapsed=time;
     const tick=(now:number)=>{
       elapsed=Math.min(geometry.orbit.period,elapsed+Math.min(.1,(now-last)/1000)*geometry.orbit.period/32);last=now;
       setTime(elapsed);
       if(elapsed>=geometry.orbit.period){setPlaying(false);return;}
-      request=requestAnimationFrame(tick);
+      request=frames.request(tick);
     };
-    request=requestAnimationFrame(tick);return()=>cancelAnimationFrame(request);
+    request=frames.request(tick);return()=>frames.cancel(request);
   },[playing,geometry,invalid]);
   useEffect(()=>{const hide=()=>{if(document.hidden)setPlaying(false);};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
   const distance=(metres:number)=>number(metres/(units.distance==='km'?1000:1)),speed=(metresPerSecond:number)=>number(metresPerSecond/(units.speed==='km/s'?1000:1),2);

@@ -11,7 +11,7 @@ import '../../missions/dyson-collector.css';
   </header>
 
   <section class="paper-section swarm-section" id="collector-budget" aria-labelledby="swarm-heading">
-    <p class="chapter-label">Collector sizing</p>
+    <p class="chapter-label">Calculated Model / Collector sizing</p>
     <h2 id="swarm-heading">Size a panel for one megawatt.</h2>
     <p class="body-copy">Change the orbit or substitute properties for a candidate panel. Each input starts as an illustrative design assumption. The target is continuous DC output at the panel terminals under steady illumination.</p>
     <DysonCollector client:load />
@@ -51,4 +51,12 @@ import '../../missions/dyson-collector.css';
       </div>
     </div>
   </section>
+<section class="paper-section" id="cooling"><div class="section-grid">
+    <p class="chapter-label">Engineering Proposal</p>
+    <div><h2>What does cooling cost in useful power?</h2>
+    <p class="body-copy">The calculator starts with a 100 °C panel ceiling. This is a design input. Count compressor and pump draw against delivered power, and include radiators, fluid and plumbing in mass per delivered megawatt.</p>
+    <p class="body-copy"><a href="https://www.isec.org/space-elevator-newsletter-2026-nov-dec">Larry Bartoszek’s account of intern Akinari Ogawa’s climber study</a> compares a hotter radiator driven by refrigeration with other heat rejection paths. A compressor trades radiator area for power and hardware mass. A solid radiator needs conductive paths and deployment structure. A siloxane liquid droplet radiator must recover its fluid and control contamination. Dhanush Salunke’s companion power study illustrates why the electrical budget matters.</p>
+    <p class="body-copy">A climber and a free solar collector have different acceleration environments. Test droplet return in the collector frame. For a solid spreader, measure in-plane conductivity versus layer count and through-thickness interface resistance independently. A monolayer value can overstate lateral transport in a stack and tells us little about the thermal drop through it. <a href="https://doi.org/10.1038/nmat2753">Ghosh et al.</a> · <a href="https://doi.org/10.1103/PhysRevB.109.L041407">Bilayer transport measurements</a> · <a href="https://www.isec.org/space-elevator-newsletter-2026-february">Nixon’s laminate review</a>.</p>
+    </div>
+  </div></section>
 </ProductionLayout>

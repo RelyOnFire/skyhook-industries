@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import { useEffect, useRef, type RefObject } from 'react';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -15,6 +16,8 @@ export default function Scene({result,clock,view,selectedObject,vectors=false,on
   const selectionRef=useRef(selectedObject),viewRef=useRef(view),current=useRef(result),vectorRef=useRef(vectors),api=useRef<{reset:()=>void;zoom:(factor:number)=>void}|null>(null);
   selectionRef.current=selectedObject;viewRef.current=view;current.current=result;vectorRef.current=vectors;
   useEffect(()=>{
+    const frames=visibleFrames(host.current!);
+
     const env=environment(result.design);
     // E0 is actually equatorial. The other modes retain their illustrative tilt.
     const point=(p:number[])=>{const angle=current.current.design.recovery==='electrodynamic'?0:28*Math.PI/180;
@@ -88,7 +91,7 @@ export default function Scene({result,clock,view,selectedObject,vectors=false,on
     }
     let frame=0,lastTime=-1,lastView='',lastResult:Result|null=null,lastVectors=false,lastSelected:ObjectId|null=null,lastFollowAvailable=false;
     const draw=()=>{
-      frame=requestAnimationFrame(draw);if(document.hidden||!root.clientWidth||!root.clientHeight)return;
+      frame=frames.request(draw);if(document.hidden||!root.clientWidth||!root.clientHeight)return;
       const r=current.current,t=clock.current??0,v=viewRef.current,show=vectorRef.current,selected=selectionRef.current;
       if(!dirty&&lastResult===r&&lastTime===t&&lastView===v&&lastVectors===show&&lastSelected===selected)return;
       if(lastResult!==r){const radius=env.radius+r.design.altitudeKm*1000;setPoints(reference,Array.from({length:241},(_,j)=>point([Math.cos(j*Math.PI/120)*radius,Math.sin(j*Math.PI/120)*radius])));lastResult=r;lastTime=-1;reset();}
@@ -142,7 +145,7 @@ export default function Scene({result,clock,view,selectedObject,vectors=false,on
       }
       dirty=false;lastTime=t;lastVectors=show;lastSelected=selected;lastFollowAvailable=v==='follow'&&!!active.state;
     };draw();
-    return()=>{cancelAnimationFrame(frame);observer.disconnect();controls.removeEventListener('change',markDirty);controls.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost);scene.traverse(o=>{const mesh=o as T.Mesh;mesh.geometry?.dispose();if(mesh.material)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){(material as T.MeshPhongMaterial).map?.dispose();material.dispose();}});renderer.dispose();renderer.domElement.remove();};
+    return()=>{frames.cancel(frame);observer.disconnect();controls.removeEventListener('change',markDirty);controls.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost);scene.traverse(o=>{const mesh=o as T.Mesh;mesh.geometry?.dispose();if(mesh.material)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){(material as T.MeshPhongMaterial).map?.dispose();material.dispose();}});renderer.dispose();renderer.domElement.remove();};
   },[result.design.architecture,onFailure]);
   return <div className="scene-three" ref={host} data-body={environment(result.design).id} data-recovery={result.design.recovery}><div ref={labelA} className="world-label" aria-hidden="true"/><div ref={labelB} className="world-label cargo-label" style={{color:OBJECTS[1].color,borderColor:OBJECTS[1].color}} aria-hidden="true"/><div ref={labelC} className="world-label cargo-label" style={{color:OBJECTS[2].color,borderColor:OBJECTS[2].color}} aria-hidden="true"/>
     <div className="camera-actions"><button onClick={()=>api.current?.zoom(.8)} aria-label="Zoom camera in">+</button><button onClick={()=>api.current?.zoom(1.25)} aria-label="Zoom camera out">−</button><button onClick={()=>api.current?.reset()}>Reset camera</button></div>
@@ -151,6 +154,8 @@ export default function Scene({result,clock,view,selectedObject,vectors=false,on
 export function Plane({result,clock,selectedObject,vectors=false,follow=false}:Omit<Props,'view'|'onFailure'>&{follow?:boolean}) {
   const canvas=useRef<HTMLCanvasElement>(null),rref=useRef(result),zoom=useRef(1),vref=useRef(vectors),selectionRef=useRef(selectedObject),followRef=useRef(follow);rref.current=result;vref.current=vectors;selectionRef.current=selectedObject;followRef.current=follow;
   useEffect(()=>{
+    const frames=visibleFrames(canvas.current!);
+
     const c=canvas.current!,g=c.getContext('2d')!,parent=c.parentElement!;let request=0,resized=true;
     const discs=new Map<string,HTMLImageElement>();
     const disc=(body:'earth'|'moon')=>{let img=discs.get(body);if(!img){img=new Image();img.onload=()=>{resized=true;};img.src=planetDisc(body);discs.set(body,img);}return img;};
@@ -159,7 +164,7 @@ export function Plane({result,clock,selectedObject,vectors=false,follow=false}:O
     let focusOrigin:number[]|null=null,focusSpan=120000;
     let focusIdentity:ObjectId|null=null;
     const draw=()=>{
-      request=requestAnimationFrame(draw);if(document.hidden||!c.width||!c.height)return;const r=rref.current,env=environment(r.design),t=clock.current??0,show=vref.current,selected=selectionRef.current,following=followRef.current;
+      request=frames.request(draw);if(document.hidden||!c.width||!c.height)return;const r=rref.current,env=environment(r.design),t=clock.current??0,show=vref.current,selected=selectionRef.current,following=followRef.current;
       if(!resized&&t===previous&&r===previousR&&previousW===c.width&&previousH===c.height&&previousZoom===zoom.current&&previousVectors===show&&previousSelected===selected&&previousFollow===following)return;
       resized=false;previous=t;previousR=r;previousW=c.width;previousH=c.height;previousZoom=zoom.current;previousVectors=show;previousSelected=selected;previousFollow=following;
       const f=sample(r,t),p=positions(r,f),objects=flightObjects(r,f),active=trackedObject(r,f,selected);
@@ -220,7 +225,7 @@ export function Plane({result,clock,selectedObject,vectors=false,follow=false}:O
         if(!v)continue;const [a,b]=xy(v),vx=v[2]/1000*10*dpr,vy=-v[3]/1000*10*dpr,angle=Math.atan2(vy,vx);g.strokeStyle=color;g.lineWidth=1.5*dpr;g.beginPath();g.moveTo(a,b);g.lineTo(a+vx,b+vy);g.moveTo(a+vx-7*dpr*Math.cos(angle-.4),b+vy-7*dpr*Math.sin(angle-.4));g.lineTo(a+vx,b+vy);g.lineTo(a+vx-7*dpr*Math.cos(angle+.4),b+vy-7*dpr*Math.sin(angle+.4));g.stroke();
       }}
       g.fillStyle='#7fa1ba';g.font=`${11*dpr}px monospace`;g.textAlign='center';g.fillText(env.name.toUpperCase(),x,y+4*dpr);
-    };draw();return()=>{cancelAnimationFrame(request);observer.disconnect();discs.forEach(img=>{img.onload=null;});};
+    };draw();return()=>{frames.cancel(request);observer.disconnect();discs.forEach(img=>{img.onload=null;});};
   },[]);
   return <div className="scene-plane" data-body={environment(result.design).id} data-recovery={result.design.recovery}><canvas ref={canvas} aria-label="Orbital-plane view of the calculated trajectory"/><div className="plane-zoom"><button onClick={()=>zoom.current=Math.min(4,zoom.current*1.25)} aria-label="Zoom in">+</button><button onClick={()=>zoom.current=Math.max(.3,zoom.current/1.25)} aria-label="Zoom out">−</button><button onClick={()=>zoom.current=1}>Fit</button></div></div>;
 }

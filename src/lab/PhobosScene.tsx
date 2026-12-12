@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -11,6 +12,8 @@ function Flight3D({result,clock,follow,onFailure}:{result:PhobosResult;clock:Ref
   const host=useRef<HTMLDivElement>(null),label=useRef<HTMLSpanElement>(null),current=useRef(result),following=useRef(follow);
   const api=useRef<{reset:()=>void;zoom:(factor:number)=>void}|null>(null);current.current=result;following.current=follow;
   useEffect(()=>{
+    const frames=visibleFrames(host.current!);
+
     const root=host.current!;root.dataset.surface='loading';delete root.dataset.clouds;let renderer:T.WebGLRenderer;
     try{renderer=new T.WebGLRenderer({antialias:true,alpha:true});}catch{onFailure();return;}
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setClearColor(0x080b0d,0);renderer.outputColorSpace=T.SRGBColorSpace;
@@ -43,7 +46,7 @@ function Flight3D({result,clock,follow,onFailure}:{result:PhobosResult;clock:Ref
     const lost=(e:Event)=>{e.preventDefault();onFailure();};renderer.domElement.addEventListener('webglcontextlost',lost);
     let raf=0,previous=-1,oldResult:PhobosResult|null=null,oldFollow=follow;
     const draw=()=>{
-      raf=requestAnimationFrame(draw);if(document.hidden||!root.clientWidth||!root.clientHeight)return;
+      raf=frames.request(draw);if(document.hidden||!root.clientWidth||!root.clientHeight)return;
       const r=current.current,t=clock.current;
       if(oldResult!==r){setLine(predicted,r.frames.map(f=>fromState(f.state,f.t)));oldResult=r;previous=-1;reset();}
       if(oldFollow!==following.current){oldFollow=following.current;reset();}
@@ -67,7 +70,7 @@ function Flight3D({result,clock,follow,onFailure}:{result:PhobosResult;clock:Ref
       }
       renderer.render(scene,camera);previous=t;dirty=false;
     };draw();
-    return()=>{cancelAnimationFrame(raf);resize.disconnect();controls.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost);
+    return()=>{frames.cancel(raf);resize.disconnect();controls.dispose();renderer.domElement.removeEventListener('webglcontextlost',lost);
       scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Line||o instanceof T.Points){o.geometry.dispose();const materials=Array.isArray(o.material)?o.material:[o.material];materials.forEach(m=>m.dispose());}});renderer.dispose();renderer.domElement.remove();api.current=null;};
   },[]);
   return <div className="phobos-three" data-body="mars-phobos" ref={host}><span ref={label} className="phobos-world-label">PHOBOS <small>Central anchor</small></span><div className="phobos-camera"><button onClick={()=>api.current?.zoom(.75)} aria-label="Zoom in">+</button><button onClick={()=>api.current?.zoom(1.33)} aria-label="Zoom out">−</button><button onClick={()=>api.current?.reset()}>Reset camera</button></div></div>;

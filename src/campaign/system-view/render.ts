@@ -1,3 +1,4 @@
+import {observeActivity} from '../../visibility.js';
 import type {Campaign,SiteId} from '../model.js';
 import {ROUTES,SITES,siteLocked} from '../model.js';
 import {DEFAULT} from '../../simulation/engine.js';
@@ -289,8 +290,9 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
       if(label.id)hits.push({id:label.id,x:tx+tw/2,y:ty-4,r:Math.max(10,tw*.52)});
     }
   }
+  let foreground=false;
   function resume(){
-    clock.reset();frames.block(suspended||document.hidden||!inViewport);
+    clock.reset();frames.block(!foreground||suspended||document.hidden||!inViewport);
     invalidate();
   }
   const resize=new ResizeObserver(invalidate);resize.observe(canvas);
@@ -300,11 +302,11 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
   });
   visibility?.observe(canvas);
   motion.addEventListener('change',resume);
-  document.addEventListener('visibilitychange',resume);
+  const disconnect=observeActivity(canvas,active=>{foreground=active;resume();});
   resume();
   return {invalidate,setSuspended(next:boolean){if(suspended!==next){suspended=next;resume();}},pick(x:number,y:number){return hits.filter(s=>Math.hypot(x-s.x,y-s.y)<=s.r).sort((a,b)=>Math.hypot(x-a.x,y-a.y)/a.r-Math.hypot(x-b.x,y-b.y)/b.r)[0]?.id;},
     dispose(){
       frames.dispose();resize.disconnect();visibility?.disconnect();
-      motion.removeEventListener('change',resume);document.removeEventListener('visibilitychange',resume);spheres.dispose();
+      motion.removeEventListener('change',resume);disconnect();spheres.dispose();
     }};
 }

@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { CARGO, SITE, type Campaign, type Shipment } from './model.js';
 import { LAUNCH_LABELS, LAUNCH_MS, LAUNCH_STILLS, earthLaunchFrame } from './earth-launch-motion.js';
@@ -36,10 +37,12 @@ export default function DepartureCloseup({shipment,origin='earth',world,networkP
   },[]);
   useEffect(()=>{let alive=true;(lunar?import('./LunarDepartureScene.js'):import('./DepartureScene.js')).then(module=>{if(alive)setScene(()=>module.default);}).catch(()=>{/* The diagram remains fully usable if the optional 3D bundle cannot load. */});return()=>{alive=false;};},[]);
   useEffect(()=>{
+    const frames=visibleFrames(dialog.current!);
+
     if(!playing)return;
     let frame=0,previous:number|null=null;
-    const tick=(now:number)=>{if(previous!==null)setElapsed(t=>Math.min(duration,t+Math.min(100,now-previous!)));previous=now;frame=requestAnimationFrame(tick);};
-    frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);
+    const tick=(now:number)=>{if(previous!==null)setElapsed(t=>Math.min(duration,t+Math.min(100,now-previous!)));previous=now;frame=frames.request(tick);};
+    frame=frames.request(tick);return()=>frames.cancel(frame);
   },[playing]);
   useEffect(()=>{if(elapsed>=duration)setPlaying(false);},[elapsed]);
   const stage=Math.max(0,offsets.reduce((current,offset,index)=>elapsed>=offset?index:current,0));

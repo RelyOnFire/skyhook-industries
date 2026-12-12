@@ -1,0 +1,31 @@
+---
+import ProductionLayout from '../../layouts/ProductionLayout.astro';
+import Materials from '../../missions/Materials';
+import {graphite,isec} from '../../simulation/material-screen';
+import '../../styles/materials.css';
+---
+<ProductionLayout title="Tether Materials Observatory — Skyhook Industries" description="Compare the strength required for lunar and planetary skyhooks with measured fibres and laboratory specimens. Test retention and load a relay in Flight Studio.">
+ <div class="materials">
+  <header><a href="/research/">Research</a> / Materials
+  <h1>Tether Materials Observatory</h1>
+  <p>How much load can a line carry for its own mass? Divide tensile stress by density. One GPa at 1,000 kg/m³ gives one MJ/kg, also called one MYuri.</p>
+  <a href="#evidence">Evidence ladder and sources ↓</a></header>
+  <Materials client:load/>
+  <section id="evidence"><h2>What counts as evidence?</h2>
+  <ol>
+   <li><b>Theoretical / Molecular Simulation.</b> A prediction for a particular atomic structure.</li>
+   <li><b>Microscale / Monolayer Lab Specimen.</b> Published Lab Result. Record gauge area, defects and loading geometry.</li>
+   <li><b>Macroscale Manufactured Specimen.</b> A physical paper, yarn or tow. Commercial availability and laboratory manufacture are distinct.</li>
+   <li><b>Engineering-Allowable / Space-Qualified.</b> Requires tested production lots, splices, lifetime cycling, exposure and a design safety basis. No listed line reaches this tier.</li>
+  </ol>
+  <h3>Where strength disappears</h3>
+  <p>A Griffith crack at a cut edge concentrates stress even when the basal plane is intact. Vacancies supply additional initiation sites. Grain boundaries vary with tilt angle, so a count of boundaries alone cannot predict failure. <a href="https://doi.org/10.1038/s41467-024-49426-3">Jaddi et al. · on-chip fracture</a> · <a href="https://doi.org/10.1126/science.1196893">Grantab et al. · boundary simulations</a>.</p>
+  <p>Stacked sheets can slide before all layers take load. <a href="https://doi.org/10.1038/ncomms15815">Falin et al.</a> compare this behaviour with boron nitride. Test interlayer shear and residual tensile strength after any proposed sp³ bridging. <a href={isec+'2025-september'}>Adrian Nixon’s spot-welding concept</a> raises a testable question. X-ray spot welding of continuous tether stock remains a hypothesis.</p>
+  <p>Include copper substrate annealing, deposition, transfer, inspection and rejected length in the production clock. Report accepted metres per second at fixed width and defect limits. <a href={isec+'2025-march'}>Nixon’s manufacturing discussion</a> · <a href={isec+'2026-october'}>strength survey</a> · <a href={graphite}>NASA graphite density proxy</a>.</p>
+  <p><a href="https://doi.org/10.1021/nl5041012">Diamond nanothread simulations</a> quantify sensitivity to defects. A tubular crystal has different geometry and needs its own test. <a href="https://www.isec.org/space-elevator-newsletter-2026-may">Nixon on irradiation</a>.</p><h3>Reproduce the comparison</h3>
+  <p>Each free rotor carries a 15 t design payload plus a 5 t terminal on either arm. Both arms are sized for the loaded lower side. The hub allowance is 30 t. Solve for the strength that puts both lines plus hardware at 300 t dry. These shared assumptions isolate geometry. They do not model local mission demand.</p>
+  <p>At distance x down an arm of length L, use Φ(x) = μx²/[r²(r−x)] + (ωx)²/2, with hub radius r and spin ω. Area relative to the tip is exp[(Φ(L)−Φ(x))/S]. Integrate 512 midpoint sections. For the stationary elevator use the larger effective potential difference from GEO to either end, divided by log of the reference taper. Counterweight sizing, vibration and heat remain open.</p>
+  <p><a href="/reference-architecture/#mass-closure">Reference calculation</a> · <a href="/lab/phobos/">Anchored Phobos model</a> · <a href="/roadmap/line-damage/">Damage testing</a> · <a href="/research/changelog/">Model assumptions</a></p>
+  </section>
+ </div>
+</ProductionLayout>

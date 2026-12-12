@@ -1,10 +1,12 @@
+import {visibleFrames} from '../visibility.js';
 import { overviewEarth } from './overview-earth';
 import { LAND } from '../lab/land';
 const canvas = document.querySelector<HTMLCanvasElement>('#orbital-canvas');
 if (canvas) {
  const ctx = canvas.getContext('2d');
  if (ctx) {
- let w=0,h=0,angle=.35,phase=-.7,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,drag=false,lastX=0,lastTime=0,frame=0;
+ const frames=visibleFrames(canvas);
+  let w=0,h=0,angle=.35,phase=-.7,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,drag=false,lastX=0,lastTime=0,frame=0;
  const paintEarth = overviewEarth(document.querySelector<HTMLCanvasElement>('#earth-surface')!);
  const pause=document.querySelector<HTMLButtonElement>('#orbit-pause')!;
  const sync=()=>{pause.textContent=paused?'Resume rotation':'Pause rotation';pause.setAttribute('aria-pressed',String(paused));};sync();
@@ -15,14 +17,14 @@ if (canvas) {
  visibility.observe(canvas);
  const project=(lon:number,lat:number,r:number,cx:number,cy:number)=>{const a=lon*Math.PI/180+angle,b=lat*Math.PI/180;return [cx+r*Math.cos(b)*Math.sin(a),cy-r*Math.sin(b),Math.cos(b)*Math.cos(a)];};
  const render=(time:number)=>{
- if (!inView || document.hidden) { lastTime=time; frame=requestAnimationFrame(render); return; }
+ if (!inView || document.hidden) { lastTime=time; frame=frames.request(render); return; }
  const dt=Math.min((time-lastTime)/1000,.05);lastTime=time;if(!paused&&!drag&&!document.hidden){angle+=dt*.045;phase+=dt*.10;}
  // Fit the rotated orbit plus a full tether half-length, not just Earth.
  // The fixed inset also contains the endpoint's 10 px tracking ring.
  const orbitX=Math.hypot(1.4*Math.cos(.45),.53*Math.sin(.45));
  const orbitY=Math.hypot(1.4*Math.sin(.45),.53*Math.cos(.45));
  const cx=w/2,cy=h/2,r=Math.max(0,Math.min((w-32)/(2*(orbitX+.28)),(h-32)/(2*Math.max(1.22,orbitY+.28))));
- if (r <= 0) { frame=requestAnimationFrame(render); return; }
+ if (r <= 0) { frame=frames.request(render); return; }
  const photographic = paintEarth?.(angle,r*2) ?? false;
  ctx.clearRect(0,0,w,h);
  for(let i=0;i<90;i++){const x=((i*173.71)%997)/997*w,y=((i*97.37)%631)/631*h;if(photographic && Math.hypot(x-cx,y-cy)<r) continue;ctx.fillStyle=`rgba(190,209,219,${.12+(i%4)*.07})`;ctx.fillRect(x,y,1,1);}
@@ -43,7 +45,7 @@ if (canvas) {
  ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(fx,fy);ctx.strokeStyle='#efede2';ctx.lineWidth=1.7;ctx.stroke();
  for(const [x,y,color,size] of [[ex,ey,'#ff9e68',4],[fx,fy,'#eaf4f4',3],[tx,ty,'#ffffff',2]] as const){ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
  ctx.font='11px ui-monospace, monospace';ctx.fillStyle='#c5d1d7';ctx.fillText('ROTATING TETHER',Math.min(tx+14,w-140),ty-16);
- ctx.strokeStyle='#ff9e6877';ctx.beginPath();ctx.arc(ex,ey,10,0,Math.PI*2);ctx.stroke();frame=requestAnimationFrame(render);
+ ctx.strokeStyle='#ff9e6877';ctx.beginPath();ctx.arc(ex,ey,10,0,Math.PI*2);ctx.stroke();frame=frames.request(render);
  };
  canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;canvas.setPointerCapture(e.pointerId);});
  canvas.addEventListener('pointermove',e=>{if(drag){angle+=(e.clientX-lastX)*.006;lastX=e.clientX;}});
@@ -51,8 +53,8 @@ if (canvas) {
  pause.addEventListener('click',()=>{paused=!paused;sync();});document.querySelector('#orbit-reset')?.addEventListener('click',()=>{angle=.35;phase=-.7;});
  // A back/forward-cache restore keeps this module's state but does not rerun it.
  // Restart rendering and size observation without resetting the user's view.
- const start=()=>{cancelAnimationFrame(frame);observer.observe(canvas);resize();lastTime=0;frame=requestAnimationFrame(render);};
- window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);observer.disconnect();drag=false;});
+ const start=()=>{frames.cancel(frame);observer.observe(canvas);resize();lastTime=0;frame=frames.request(render);};
+ window.addEventListener('pagehide',()=>{frames.cancel(frame);observer.disconnect();drag=false;});
  window.addEventListener('pageshow',event=>{if(event.persisted) start();});
  start();
  }

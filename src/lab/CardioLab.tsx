@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import {useEffect,useRef,useState} from 'react';
 import CardioScene from './CardioScene.js';
 import CardioReference from './CardioReference.js';
@@ -27,7 +28,9 @@ export default function CardioLab(){
   }catch(e){setBusy(false);setError((e as Error).message);}}
   function adopt(d:CardioDesign){setDesign(d);setBad([]);setFieldKey(k=>k+1);setShare('');run(d);}
   useEffect(()=>{let d={...CARDIO_DEFAULT},message='';try{const raw=new URLSearchParams(location.hash.slice(1)).get('cardio');if(raw){d=readCardio(raw);setDiagnosticsOpen(true);}}catch(e){message='Shared design rejected: '+(e as Error).message;}adopt(d);if(message)setError(message);return()=>worker.current?.terminate();},[]);
-  useEffect(()=>{if(!playing||!coast)return;let raf=0,last=performance.now(),elapsed=time,paint=0;const tick=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;if(!document.hidden)elapsed=Math.min(coast.duration,elapsed+dt*240);if(now-paint>60||elapsed>=coast.duration){setTime(elapsed);paint=now;}if(elapsed>=coast.duration){setPlaying(false);return;}raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);},[playing,coast]);
+  useEffect(()=>{
+    const frames=visibleFrames('.cardio-flight');
+    if(!playing||!coast)return;let raf=0,last=performance.now(),elapsed=time,paint=0;const tick=(now:number)=>{const dt=Math.min(.1,(now-last)/1000);last=now;if(!document.hidden)elapsed=Math.min(coast.duration,elapsed+dt*240);if(now-paint>60||elapsed>=coast.duration){setTime(elapsed);paint=now;}if(elapsed>=coast.duration){setPlaying(false);return;}raf=frames.request(tick);};raf=frames.request(tick);return()=>frames.cancel(raf);},[playing,coast]);
   useEffect(()=>{const hide=()=>{if(document.hidden)setPlaying(false);};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
   const field=(key:keyof typeof CARDIO_BOUNDS,label:string,unit:string,step:number)=>{const [lo,hi]=CARDIO_BOUNDS[key],scale=unit==='km'&&units.distance==='m'?1000:1;return <NumericField key={key+'-'+fieldKey+'-'+scale} name={'cardio-'+key} label={label} unit={unit==='km'?units.distance:unit} min={displayNumber(lo,scale)} max={displayNumber(hi,scale)} step={step*scale} value={displayNumber(design[key],scale)} onChange={v=>{setPlaying(false);setDesign(d=>({...d,[key]:modelNumber(v,scale)}));}} onValidity={v=>setBad(old=>v?[...new Set([...old,key])]:old.filter(k=>k!==key))}/>;};
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(validateCardio(design)));setNotice('CardioRotovator design saved in this browser.');}catch(e){setError((e as Error).message);}};

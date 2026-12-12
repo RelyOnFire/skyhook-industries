@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import { useEffect, useRef, useState } from 'react';
 import T4Scene from './T4Scene.js';
 import T4Study from './T4Study.js';
@@ -52,12 +53,14 @@ export default function T4Lab(){
     adopt(d,false,true);if(message)setError(message);return()=>worker.current?.terminate();
   },[]);
   useEffect(()=>{
-    let raf=0,last=0,paint=0;const tick=(now:number)=>{raf=requestAnimationFrame(tick);const r=runRef.current;
+    const frames=visibleFrames('.phobos-flight');
+
+    let raf=0,last=0,paint=0;const tick=(now:number)=>{raf=frames.request(tick);const r=runRef.current;
       if(playingRef.current&&r&&!document.hidden){clock.current=Math.min(r.duration,clock.current+Math.min((now-last)/1000,.1)*speedRef.current);if(now-paint>60||clock.current===r.duration){setTime(clock.current);paint=now;}if(clock.current>=r.duration)setPlaying(false);}last=now;
-    };raf=requestAnimationFrame(tick);
+    };raf=frames.request(tick);
     const pause=()=>{if(document.hidden)setPlaying(false);},motion=matchMedia('(prefers-reduced-motion: reduce)'),reduce=()=>{if(motion.matches)setPlaying(false);};
     document.addEventListener('visibilitychange',pause);motion.addEventListener('change',reduce);
-    return()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',pause);motion.removeEventListener('change',reduce);};
+    return()=>{frames.cancel(raf);document.removeEventListener('visibilitychange',pause);motion.removeEventListener('change',reduce);};
   },[]);
   function seek(t:number){setPlaying(false);clock.current=t;setTime(t);}
   function clearPin(){setPinned(null);requestAnimationFrame(()=>{const button=pinButton.current;if(button&&!button.disabled)button.focus();else flight.current?.focus();});}

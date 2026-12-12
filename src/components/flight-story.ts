@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import { STAGE_MS, STILL_PROGRESS, STORY, returnStoryFrame, returnStoryPath, captureDetail, electrodynamicDrive, storyFrame, storyPath } from './flight-story-motion';
 
 const steps = [
@@ -12,6 +13,7 @@ const traffic = { title: 'Let returning cargo give back.', description: 'Meet a 
 const names = ['APPROACH', 'CAPTURE', 'SWING', 'RELEASE', 'RECOVER'];
 
 document.querySelectorAll<HTMLElement>('[data-flight-story]').forEach((story) => {
+  const frames=visibleFrames(story);
   const node = <T extends Element>(selector: string) => story.querySelector<T>(selector)!;
   const buttons = Array.from(story.querySelectorAll<HTMLButtonElement>('[data-story-step]'));
   const motionButton = node<HTMLButtonElement>('[data-story-motion]');
@@ -83,12 +85,12 @@ document.querySelectorAll<HTMLElement>('[data-flight-story]').forEach((story) =>
     if (lastTime !== null) progress = Math.min(1, progress + Math.max(0, now - lastTime) / (current === 4 && method === 'traffic' ? 12000 : STAGE_MS[current]));
     lastTime = now;
     draw();
-    if (progress < 1) frame = requestAnimationFrame(tick);
+    if (progress < 1) frame = frames.request(tick);
   };
   const syncPlayback = () => {
-    cancelAnimationFrame(frame);
+    frames.cancel(frame);
     lastTime = null;
-    if (wantsMotion && visible && !document.hidden && progress < 1) frame = requestAnimationFrame(tick);
+    if (wantsMotion && visible && !document.hidden && progress < 1) frame = frames.request(tick);
   };
   const select = (index: number) => {
     current = index;

@@ -1,3 +1,4 @@
+import {observeActivity} from '../../visibility.js';
 import {createSpanRig,type SpanRig} from './rotor-span.js';
 import * as T from 'three';
 import type {SiteId} from '../model.js';
@@ -279,9 +280,10 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,onExam
     try{feed=createOrbitalFallback(host,schedule,cpuAdapter);schedule();}
     catch{unavailable();}
   }
+  let foreground=false;
   function visibility(){
     stopIdleClock();previous=null;
-    queue.block(suspended||document.hidden||!visible);
+    queue.block(!foreground||suspended||document.hidden||!visible);
   }
   visibility();
   const resize=new ResizeObserver(schedule);resize.observe(host);
@@ -290,13 +292,13 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,onExam
     if(next!==visible){visible=next;visibility();}
   });
   observer?.observe(host);
-  document.addEventListener('visibilitychange',visibility);
+  const disconnect=observeActivity(host,active=>{foreground=active;visibility();});
   schedule();
   return {invalidate:schedule,setSuspended(value:boolean){
     if(suspended!==value){suspended=value;visibility();}
   },restartPreview(){resetClock();schedule();},dispose(){
     window.clearTimeout(idleTimer);queue.dispose();resize.disconnect();observer?.disconnect();
-    document.removeEventListener('visibilitychange',visibility);
+    disconnect();
     rig?.dispose();delete host.dataset.framing;attitude.remove();track?.box.remove();feed?.dispose();delete host.dataset.surface;delete host.dataset.renderer;
   }};
 }

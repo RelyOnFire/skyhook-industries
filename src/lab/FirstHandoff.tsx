@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import { useEffect, useRef, useState } from 'react';
 import type { Result } from '../simulation/engine.js';
 import HandoffDiagram, { CaptureDetail } from './HandoffDiagram.js';
@@ -57,6 +58,8 @@ export default function FirstHandoff({ result, error, onRetry, onContinue }: {
   }, []);
 
   useEffect(() => {
+    const frames=visibleFrames('.handoff-scene');
+
     if (!playing) return;
     let last = performance.now(), frame = 0;
     const resetTime = () => { last = performance.now(); };
@@ -68,11 +71,11 @@ export default function FirstHandoff({ result, error, onRetry, onContinue }: {
         setSeconds(elapsed.current);
       }
       if (elapsed.current >= REPLAY_END) setPlaying(false);
-      else frame = requestAnimationFrame(tick);
+      else frame = frames.request(tick);
     };
-    frame = requestAnimationFrame(tick);
+    frame = frames.request(tick);
     document.addEventListener('visibilitychange', resetTime);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', resetTime); };
+    return () => { frames.cancel(frame); document.removeEventListener('visibilitychange', resetTime); };
   }, [playing]);
 
   const next = () => {

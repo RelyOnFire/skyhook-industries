@@ -5,7 +5,7 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
 ---
 <ProductionLayout title="Roadmap — Skyhook Industries" description="Open questions for the orbital tether and Dyson swarm, the measurements each decision needs and the proposed steps toward hardware.">
   <ReportOpening>
-    <p class="eyebrow">Engineering program</p>
+    <p class="eyebrow">Engineering Proposal</p>
     <h1>What would let us build it?</h1>
     <p>The immediate work is to put numbers on the decisions that could stop a skyhook or a solar collector from working. These are questions a contributor can investigate today, followed by the proposed path to hardware.</p>
     <Fragment slot="figure">
@@ -20,7 +20,7 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
       <div>
         <h2 id="open-heading">Evidence that could change the design</h2>
         <p class="lede">Choose a question to see the starting assumptions, a comparison you can run and the evidence needed to make a decision.</p>
-        <div class="gate-list questions">
+        <p class="body-copy"><a href="/research/materials/">Compare specimens in the Tether Materials Observatory →</a></p><div class="gate-list questions">
           {challenges.map((q,i)=><article class="gate" id={q.id}>
             <span>{String(i+1).padStart(2,'0')}</span>
             <div><h3><a href={'/roadmap/'+q.id+'/'}>{q.title}</a></h3><p>{q.summary}</p></div>
@@ -32,6 +32,14 @@ import ProductionLayout from '../layouts/ProductionLayout.astro';
     </div>
   </section>
 
+  <section class="paper-section" id="pathfinder"><div class="section-grid">
+    <p class="chapter-label">Engineering Proposal</p>
+    <div><h2>How would we qualify a rotating line?</h2>
+    <p class="body-copy">Begin with damaged coupons and full joints, then cycle a terminated line on the ground. Fly a short deployment to check tension, metrology and retrieval before attempting a long rotating experiment.</p>
+    <p class="body-copy"><a href="https://www.isec.org/space-elevator-newsletter-2026-february">Peter Robinson’s Pathfinder 2</a> proposes a free 1,000 km tether with 1 g at each end, far enough from Earth to neglect tides in the first calculation. For equal end masses, a 500 km radius and standard gravity give a tip speed of √(gR) ≈ 2.21 km/s and a period of 2π√(R/g) ≈ 23.6 minutes. These are calculated targets.</p>
+    <p class="body-copy">Measure tension and wave travel during spin-up, compare strain with the model, then move an instrumented climber. Both architectures need joint and load-transfer data. Add a separate capture impulse and verify control recovery before claiming skyhook readiness. <a href="https://www.isec.org/space-elevator-newsletter-2026-march">Robinson’s follow-on tests</a> · <a href="/roadmap/capture-load/">Capture verification</a>.</p>
+    </div>
+  </div></section>
   <section class="dark-section">
     <div class="section-grid">
       <p class="chapter-label">Program logic</p>

@@ -1,3 +1,4 @@
+import {visibleFrames} from '../../visibility.js';
 import {useEffect,useRef,useState, type CSSProperties,type PointerEvent} from 'react';
 import {START, END, PREVIEW_TIME, LIMIT, passes, neutral, bound, moveCarriage, encounter, insertionOutcome, latchPose,lockDuration,separationAcceleration, type Outcome,type Pass} from './pass.js';
 import {PIN,innerRadius} from '../../visuals/capture-fitting.js';
@@ -76,6 +77,8 @@ export default function CaptureFlight(){
   },[]);
   useEffect(()=>{draw.current();},[attempt,camera,view,pass,ride]);
   useEffect(()=>{
+    const frames=visibleFrames(host.current!);
+
     if(phase!=='running')return;
     let id=0,last=performance.now(),carry=0;
     const tick=(now:number)=>{
@@ -84,13 +87,15 @@ export default function CaptureFlight(){
       let next=a.current;
       while(carry>=1/120&&next.phase==='running'){next=advance(next,1/120);carry-=1/120;}
       if(next!==a.current)sync(next);
-      if(next.phase==='running')id=requestAnimationFrame(tick);
+      if(next.phase==='running')id=frames.request(tick);
     };
     const pause=()=>{if(document.hidden&&a.current.phase==='running')sync({...a.current,phase:'paused'});};
-    document.addEventListener('visibilitychange',pause);id=requestAnimationFrame(tick);
-    return ()=>{cancelAnimationFrame(id);document.removeEventListener('visibilitychange',pause);};
+    document.addEventListener('visibilitychange',pause);id=frames.request(tick);
+    return ()=>{frames.cancel(id);document.removeEventListener('visibilitychange',pause);};
   },[phase,rate,pass]);
   useEffect(()=>{
+    const frames=visibleFrames(host.current!);
+
     if(phase!=='inserting')return;
     let id=0,last=performance.now();
     const resetClock=()=>{last=performance.now();};
@@ -100,22 +105,24 @@ export default function CaptureFlight(){
       const dt=document.hidden?0:Math.max(0,(now-last)/1000)*.2;last=now;
       const strokeTime=Math.min(lockDuration,current.strokeTime+dt);
       sync(strokeTime>=lockDuration?{...current,strokeTime,phase:'finished',outcome:'secured'}:{...current,strokeTime});
-      if(strokeTime<lockDuration)id=requestAnimationFrame(tick);
+      if(strokeTime<lockDuration)id=frames.request(tick);
     };
-    id=requestAnimationFrame(tick);
-    return()=>{cancelAnimationFrame(id);document.removeEventListener('visibilitychange',resetClock);};
+    id=frames.request(tick);
+    return()=>{frames.cancel(id);document.removeEventListener('visibilitychange',resetClock);};
   },[phase]);
   useEffect(()=>{
+    const frames=visibleFrames(host.current!);
+
     if(!ride?.playing)return;
     let id=0,previous=performance.now();
     const tick=(now:number)=>{
       const delta=Math.min(.5,(now-previous)/1000);previous=now;
       setRide(r=>{if(!r?.playing)return r;const clock=Math.min(RIDE_END,r.clock+delta);return {clock,playing:clock<RIDE_END};});
-      id=requestAnimationFrame(tick);
+      id=frames.request(tick);
     };
     const hidden=()=>{if(document.hidden)setRide(r=>r&&{...r,playing:false});};
-    document.addEventListener('visibilitychange',hidden);id=requestAnimationFrame(tick);
-    return ()=>{cancelAnimationFrame(id);document.removeEventListener('visibilitychange',hidden);};
+    document.addEventListener('visibilitychange',hidden);id=frames.request(tick);
+    return ()=>{frames.cancel(id);document.removeEventListener('visibilitychange',hidden);};
   },[ride?.playing]);
   const beginRide=()=>setRide({clock:0,playing:!matchMedia('(prefers-reduced-motion: reduce)').matches});
   const toggle=()=>{if(a.current.phase==='running'||a.current.phase==='paused')sync({...a.current,phase:a.current.phase==='running'?'paused':'running'});};

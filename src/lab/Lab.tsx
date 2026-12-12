@@ -1,3 +1,5 @@
+import {importedMaterial} from '../simulation/material-screen.js';
+import {visibleFrames} from '../visibility.js';
 import { earthDesignReason, earthDesignUrl } from '../simulation/expedition-design.js';
 import ReturnStudy from './ReturnStudy.js';
 import ElectricalPanel from './ElectricalPanel.js';
@@ -66,6 +68,7 @@ export default function Lab({initialArchitecture='single-stage-rotovator'}:{init
   const [units, setUnits] = useStudioUnits();
   const challengeRef = useRef<Challenge|null>(null);
   const controlTabs = useRef<HTMLDivElement|null>(null);
+  const [loadedMaterial,setSample]=useState<ReturnType<typeof importedMaterial>>(null);
   const [design, setDesign] = useState<Design>({ ...initialDesign });
   const env=environment(design),lunar=env.id==='moon',bounds=designBounds(design);
   const missions=CHALLENGES.filter(c=>c.start.architecture===design.architecture);
@@ -150,7 +153,10 @@ export default function Lab({initialArchitecture='single-stage-rotovator'}:{init
       } else {
         // Public entry starts with the Coast replay. A shared design still
         // takes precedence, and the replay does not save or activate a mission.
-        const requested = new URLSearchParams(location.search).get('mission');
+        const params=new URLSearchParams(location.search);
+        const load=importedMaterial(params,initial.architecture==='lunar-rotovator');
+        if(load){initial=load.design;setSample(load);}
+        const requested = load?null:params.get('mission');
         const mission = CHALLENGES.find(c => c.id === requested && c.start.architecture === initial.architecture);
         if (mission?.id === 'second-delivery') { initial = { ...mission.start }; setHandoffMission(mission); }
         else if (mission) { setBrief(mission); setModal('brief'); }
@@ -163,15 +169,17 @@ export default function Lab({initialArchitecture='single-stage-rotovator'}:{init
     return () => worker.current?.terminate();
   }, []);
   useEffect(() => {
+    const frames=visibleFrames('.flight-panel');
+
     let raf = 0, last = performance.now(), lastUI = 0;
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick); const dt = Math.min(.1, (now - last) / 1000); last = now;
+      raf = frames.request(tick); const dt = Math.min(.1, (now - last) / 1000); last = now;
       if (!playingRef.current || document.hidden || !resultRef.current) return;
       const end = resultRef.current.frames.at(-1)?.t ?? 0; clock.current = Math.min(end, clock.current + dt * speedRef.current);
       if (now - lastUI > 80 || clock.current === end) { setTime(clock.current); lastUI = now; }
       if (clock.current === end) setPlaying(false);
     };
-    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+    raf = frames.request(tick); return () => frames.cancel(raf);
   }, []);
 
   const seek = (t: number) => { setPlaying(false); clock.current = Math.max(0, Math.min(max, t)); setTime(clock.current); };
@@ -258,6 +266,12 @@ export default function Lab({initialArchitecture='single-stage-rotovator'}:{init
       <div className="workbench-actions"><button className="open-missions" onClick={()=>setModal('missions')}>Flight school</button><button className="open-study" onClick={()=>{setPlaying(false);setModal('study');}} disabled={busy||hasInvalidInput}>Trade study</button><button onClick={save}>Save</button><button onClick={load}>Load</button><button className="share-design" onClick={share}>Share design <span aria-hidden="true">↗</span></button></div>
     </div>
     <div className="studio-worlds" role="group" aria-label="Flight environment"><span>FLIGHT STUDIO</span><button aria-pressed={!lunar} onClick={()=>{if(!lunar)return;setChallenge(null);challengeRef.current=null;adopt({...DEFAULT});setControl('structure');}}>Earth <small>Orbital rotovator</small></button><button aria-pressed={lunar} onClick={()=>{if(lunar)return;setChallenge(null);challengeRef.current=null;adopt({...LUNAR_DEFAULT});setControl('structure');}}>Moon <small>Lunavator experiment</small></button><a className="studio-world-link" href="/lab/phobos/">Phobos <small>Anchored tethers</small></a><a className="studio-world-link" href="/lab/t4/">T4 <small>Two-tier rotor</small></a><a className="studio-world-link" href="/lab/cardio/">Cardio <small>Eccentric rotor</small></a>{lunar&&<a href="/lab/lunar/method/">Lunar model & assumptions ↗</a>}</div>
+    <div style={{padding:'10px 0',lineHeight:1.55,fontSize:15}}>
+      <a style={{color:'#f4b17e'}} href="/research/materials/">Tether Materials Observatory ↗</a>
+      {loadedMaterial && design.material==='custom' && design.ultimateGPa===loadedMaterial.design.ultimateGPa && design.density===loadedMaterial.design.density &&
+       <div role="status">{loadedMaterial.label} · {(design.ultimateGPa*1000/design.density/design.safetyFactor).toFixed(3)} MJ/kg allowable scenario.
+       {result&&!busy&&!dirty&&<> Minimum simulated margin {result.minMargin.toFixed(2)}×. {result.minMargin>=1?'Tensile check clears over the simulated interval.':'Below strength requirement. Try a taper or smaller payload.'} {result.reason}</>}</div>}
+    </div>
     <UnitPicker units={units} onChange={setUnits}/>
     <div className="experiment-strip" aria-label="Experiment presets"><span>START WITH</span>{presets.map((p, i) => <button key={p.id} onClick={() => { setChallenge(null);challengeRef.current=null;setGuide(null);adopt({ ...p.design }); setMobile('fly'); }} title={p.description}>
       <span className="preset-number">0{i + 1}</span>{lunar?p.name:['Orbital relay', 'No reboost', 'Material limit', 'Long reach'][i]}<span aria-hidden="true">↗</span>

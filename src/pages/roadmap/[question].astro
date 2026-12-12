@@ -24,11 +24,21 @@ const next=challenges[(i+1)%challenges.length];
 <ProductionLayout title={title+' — Skyhook Industries'} description={q.summary}>
   <header class="page-hero brief">
     <a class="eyebrow" href={'/roadmap/#'+q.id}>← Open questions</a>
-    <p class="brief-id">Research brief {String(i+1).padStart(2,'0')} / {q.area}</p>
+    <p class="brief-id">Engineering Proposal · Research brief {String(i+1).padStart(2,'0')} / {q.area}</p>
     <h1>{q.title}</h1>
-    <p>{q.summary}</p>
+    <p>{q.summary}</p><p><a href="/research/materials/">Tether Materials Observatory →</a></p>
     <div class="tools"><a class="cta" href={q.href}>{q.tool} →</a><a href={q.reference}>{q.source}</a></div>
   </header>
+    {q.id==='line-damage'&&<section class="paper-section" id="atomic-oxygen"><div class="section-grid">
+    <p class="chapter-label">Demonstrated · flight coupon</p>
+    <div><h2>What happens on repeated low passes?</h2>
+    <p class="body-copy"><a href="https://ntrs.nasa.gov/citations/20090034484">NASA MISSE 2, Table I</a> measured a pyrolytic graphite erosion yield of 4.15 × 10⁻²⁵ cm³ per incident oxygen atom. Multiply by fluence in atoms/cm² to obtain recession in cm. A graphite coupon cannot establish a graphene line lifetime.</p>
+    <p class="body-copy">An Earth elevator continuously spans low orbit while its climber transits it. A rotating tip can repeatedly enter the thermosphere near 150 km. The <a href="/reference-architecture/">v0.4 case</a> dips still lower. Integrate oxygen density times incident normal speed over each pass, then sum the passes. Model aerodynamic heating separately from chemical recession.</p>
+    <p class="body-copy">Compare intact basal planes, cut edges, vacancies and stressed joints at representative energy, incidence and temperature. Edge attack can dominate, while the basal plane can also react. Measure residual tensile strength after cycling. <a href="https://doi.org/10.1021/jp111962k">Vinogradov et al.</a> · <a href="https://www.isec.org/space-elevator-newsletter-2025-december">Adrian Nixon’s exposure analysis</a>.</p>
+    </div>
+  </div></section>}
+  {q.id==='collector-heat'&&<p class="page-hero"><a href="/research/dyson-swarm/#cooling">Compare heat rejection architectures →</a></p>}
+  {q.id==='tether-strength'&&<p class="page-hero"><a href="/roadmap/#pathfinder">From proof specimens to Pathfinder 2 →</a></p>}
   <section class="paper-section">
     <div class="section-grid">
       <p class="chapter-label">Investigation</p>

@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import {useLayoutEffect,useRef} from 'react';
 import {createPlaybackClock} from './system-view/playback.js';
 import type {TrafficItem} from './traffic.js';
@@ -14,7 +15,8 @@ export function useMapTrafficPlayback(enabled:boolean,frame:Frame,locate:Locate)
   useLayoutEffect(()=>{
     const layer=svg.current;
     if(!enabled||!layer)return;
-    const clock=createPlaybackClock(),media=matchMedia('(prefers-reduced-motion: reduce)');
+    const frames=visibleFrames(layer);
+  const clock=createPlaybackClock(),media=matchMedia('(prefers-reduced-motion: reduce)');
     let markers:Marker[]=[],pending=0,inView=true;
 
     function draw(){
@@ -30,10 +32,10 @@ export function useMapTrafficPlayback(enabled:boolean,frame:Frame,locate:Locate)
           marker.lastTransform=transform;
         }
       }
-      if(moving&&markers.length)pending=requestAnimationFrame(draw);
+      if(moving&&markers.length)pending=frames.request(draw);
     }
     function sync(){
-      cancelAnimationFrame(pending);
+      frames.cancel(pending);
       draw();
     }
     function restart(){clock.reset();sync();}
@@ -55,7 +57,7 @@ export function useMapTrafficPlayback(enabled:boolean,frame:Frame,locate:Locate)
       sync();
     };
     return ()=>{
-      refresh.current=()=>{};cancelAnimationFrame(pending);observer?.disconnect();
+      refresh.current=()=>{};frames.cancel(pending);observer?.disconnect();
       document.removeEventListener('visibilitychange',restart);media.removeEventListener('change',restart);
     };
   },[enabled,frame.id,locate]);

@@ -251,3 +251,11 @@
 .campaign .guided-service button{color:#12191c;background:#f0b285}
 .campaign .guided-service button:hover:not(:disabled){background:#ffc49c}
 .campaign :is(.outlook-note,.outlook-scenario-note,.solar-facilities small,.traffic-filters label,.dispatch-action .campaign-hint,.orbital-caption,.phobos-stations small,.campaign-empty){font-size:13px;line-height:1.5}
+/* Preserve a readable first flight while leaving the services heading in view. */
+@media(min-width:1200px) and (max-height:900px){
+  .campaign-traffic .panel-title{height:44px}
+  .campaign-traffic .traffic-filters{padding-top:4px}
+  .campaign-traffic .traffic-total{padding-block:4px}
+  .ops-traffic{gap:10px}
+  .campaign-traffic .flight-scroll{max-height:104px}
+}

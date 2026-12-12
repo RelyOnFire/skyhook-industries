@@ -1,3 +1,4 @@
+import {visibleFrames} from '../visibility.js';
 import {useEffect,useRef,useState} from 'react';
 import type {CardioResult} from '../simulation/cardio.js';
 import {cardioCargoCrossesCutoff,cardioReleaseSample,type CardioRelease as ReleaseResult} from '../simulation/cardio-release.js';
@@ -31,9 +32,11 @@ export default function CardioRelease({source,disabled,units}:{source:CardioResu
   useEffect(()=>()=>{request.current++;worker.current?.terminate();},[]);
   useEffect(()=>{if(disabled){setPlaying(false);cancel();}},[disabled]);
   useEffect(()=>{
+    const frames=visibleFrames('.cardio-release');
+
     if(!playing||!result)return;let raf=0,last=performance.now(),elapsed=time,paint=0;
-    const tick=(now:number)=>{elapsed=Math.min(result.duration,elapsed+Math.min(.1,(now-last)/1000)*240);last=now;if(now-paint>60||elapsed>=result.duration){setTime(elapsed);paint=now;}if(elapsed>=result.duration){setPlaying(false);return;}raf=requestAnimationFrame(tick);};
-    raf=requestAnimationFrame(tick);return()=>cancelAnimationFrame(raf);
+    const tick=(now:number)=>{elapsed=Math.min(result.duration,elapsed+Math.min(.1,(now-last)/1000)*240);last=now;if(now-paint>60||elapsed>=result.duration){setTime(elapsed);paint=now;}if(elapsed>=result.duration){setPlaying(false);return;}raf=frames.request(tick);};
+    raf=frames.request(tick);return()=>frames.cancel(raf);
   },[playing,result]);
   useEffect(()=>{const hide=()=>{if(document.hidden)setPlaying(false);};document.addEventListener('visibilitychange',hide);return()=>document.removeEventListener('visibilitychange',hide);},[]);
   function exportReport(){
