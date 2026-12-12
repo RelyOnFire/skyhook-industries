@@ -77,7 +77,8 @@ export default function CaptureFlight(){
   },[]);
   useEffect(()=>{draw.current();},[attempt,camera,view,pass,ride]);
   useEffect(()=>{
-    const frames=visibleFrames(host.current!);
+    // The pilot can fly from the instruments alone. The renderer watches its own canvas.
+    const frames=visibleFrames('.flight-console');
 
     if(phase!=='running')return;
     let id=0,last=performance.now(),carry=0;
@@ -94,7 +95,7 @@ export default function CaptureFlight(){
     return ()=>{frames.cancel(id);document.removeEventListener('visibilitychange',pause);};
   },[phase,rate,pass]);
   useEffect(()=>{
-    const frames=visibleFrames(host.current!);
+    const frames=visibleFrames('.flight-console');
 
     if(phase!=='inserting')return;
     let id=0,last=performance.now();
@@ -111,7 +112,7 @@ export default function CaptureFlight(){
     return()=>{frames.cancel(id);document.removeEventListener('visibilitychange',resetClock);};
   },[phase]);
   useEffect(()=>{
-    const frames=visibleFrames(host.current!);
+    const frames=visibleFrames('.flight-console');
 
     if(!ride?.playing)return;
     let id=0,previous=performance.now();
