@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compile, environment, pointState, type Design } from '../simulation/engine.js';
 import type { ReturnResult } from '../simulation/return-traffic.js';
@@ -9,7 +10,7 @@ export default function ReturnStudy({design,units,onClose}:{design:Design;units:
   const [mass,setMass]=useState(String(design.payloadT)),[swing,setSwing]=useState('90');
   const [result,setResult]=useState<ReturnResult|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [index,setIndex]=useState(0),[playing,setPlaying]=useState(false);
-  const worker=useRef<Worker|null>(null);
+  const worker=useRef<CalculationJob|null>(null);
   const frames=useMemo(()=>result?.frames.filter(f=>result.captureTime===null||f.t>=result.captureTime-95)??[],[result]);
   const frame=frames[Math.min(index,frames.length-1)];
   const valid=mass.trim()!==''&&swing.trim()!==''&&Number.isFinite(+mass)&&+mass>=.1&&+mass<=250&&Number.isFinite(+swing)&&+swing>=20&&+swing<=150;
@@ -23,7 +24,7 @@ export default function ReturnStudy({design,units,onClose}:{design:Design;units:
   function run(){
     worker.current?.terminate();setBusy(true);setError('');setResult(null);setPlaying(false);
     try {
-      const w=new Worker(new URL('./return-worker.ts',import.meta.url),{type:'module'});worker.current=w;
+      const w=new CalculationJob(()=>new Worker(new URL('./return-worker.ts',import.meta.url),{type:'module'}),'.lab-modal');worker.current=w;
       w.onmessage=e=>{if(worker.current!==w)return;w.terminate();worker.current=null;setBusy(false);if(e.data.error)setError(e.data.error);else{setResult(e.data.result);setIndex(0);}};
       w.onerror=()=>{if(worker.current!==w)return;w.terminate();worker.current=null;setBusy(false);setError('The return calculation could not finish. Try again.');};
       w.postMessage({design,settings:{massT:+mass,swingDeg:+swing}});

@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import { useEffect, useRef, useState } from 'react';
 import type { EarthDesignReport } from '../simulation/expedition-design.js';
 import { designFragment } from '../simulation/design-io.js';
@@ -14,9 +15,9 @@ export default function EarthDesign({world,source,busy,saveError,act,onClose}:{w
   useEffect(()=>{
     setReport(null);setError('');setCalculating(!!inputs);
     if(!inputs)return;
-    let worker:Worker;
+    let worker:CalculationJob;
     try {
-      worker=new Worker(new URL('./earth-design-worker.ts',import.meta.url),{type:'module'});
+      worker=new CalculationJob(()=>new Worker(new URL('./earth-design-worker.ts',import.meta.url),{type:'module'}),'.earth-design-dialog');
       worker.onmessage=e=>{setCalculating(false);setReport(e.data.report??null);setError(e.data.error??'');worker.terminate();};
       worker.onerror=()=>{setCalculating(false);setError('The calculation worker could not start. Retry or return to Flight Studio.');worker.terminate();};
       worker.postMessage(inputs);

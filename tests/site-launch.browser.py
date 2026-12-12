@@ -352,6 +352,21 @@ def main():
                 assert json.loads(page.evaluate('(key) => localStorage.getItem(key)', key)) == source_design
                 done('Earth Studio v2 JSON transfers across origins; import updates visible inputs, explicit Save persists them, and the original design survives')
 
+                for width, relay in [(1280, 'earth'), (375, 'moon')]:
+                    page.set_viewport_size({'width':width, 'height':900})
+                    page.goto(origin+'/research/materials/',wait_until='networkidle')
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
+                    expect(page.locator('.samples article')).to_have_count(10)
+                    page.locator('.basis button').last.click()
+                    expect(page.locator('.comparison strong')).to_contain_text('3.72')
+                    page.locator('.basis button').first.click()
+                    page.locator('.factors input').nth(1).fill('75')
+                    page.locator('.observatory select').last.select_option(relay)
+                    page.locator('.actions a').first.click()
+                    expect(page.get_by_text('Minimum simulated margin',exact=False).first).to_contain_text('1.394 MJ/kg',timeout=30000)
+                    assert json.loads(page.evaluate('(key) => localStorage.getItem(key)', key)) == source_design
+                done('Observatory retention reaches Earth and lunar Studio without overwriting the saved design')
+
                 assert not report['errors'], report['errors']
                 report['status'] = 'passed'
             except Exception as error:

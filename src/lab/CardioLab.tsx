@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import {visibleFrames} from '../visibility.js';
 import {useEffect,useRef,useState} from 'react';
 import CardioScene from './CardioScene.js';
@@ -17,12 +18,12 @@ export default function CardioLab(){
   const [error,setError]=useState(''),[notice,setNotice]=useState(''),[share,setShare]=useState(''),[bad,setBad]=useState<string[]>([]),[fieldKey,setFieldKey]=useState(0);
   const [diagnosticsOpen,setDiagnosticsOpen]=useState(false);
   const [loaded,setLoaded]=useState(true),[reference,setReference]=useState(true),[time,setTime]=useState(0),[playing,setPlaying]=useState(false);
-  const [units,setUnits]=useStudioUnits(),worker=useRef<Worker|null>(null),request=useRef(0),upload=useRef<HTMLInputElement>(null);
+  const [units,setUnits]=useStudioUnits(),worker=useRef<CalculationJob|null>(null),request=useRef(0),upload=useRef<HTMLInputElement>(null);
   let validation='';try{validateCardio(design);}catch(e){validation=(e as Error).message;}
   const invalid=!!bad.length||!!validation,dirty=!!result&&(invalid||JSON.stringify(design)!==JSON.stringify(result.design));
   const coast=result?(loaded?result.loaded:result.empty):null,frame=coast?cardioSample(coast,time):null;
   const distance=(m:number)=>n(m/(units.distance==='km'?1000:1)),speed=(v:number)=>n(v/(units.speed==='km/s'?1000:1),2);
-  function run(d:CardioDesign){try{const clean=validateCardio(d);worker.current?.terminate();setBusy(true);setPlaying(false);setError('');setNotice('');const id=++request.current,w=new Worker(new URL('./cardio-worker.ts',import.meta.url),{type:'module'});worker.current=w;
+  function run(d:CardioDesign){try{const clean=validateCardio(d);worker.current?.terminate();setBusy(true);setPlaying(false);setError('');setNotice('');const id=++request.current,w=new CalculationJob(()=>new Worker(new URL('./cardio-worker.ts',import.meta.url),{type:'module'}),'#lab-content');worker.current=w;
     w.onmessage=e=>{if(id!==request.current)return;w.terminate();worker.current=null;setBusy(false);if(e.data.error){setError(e.data.error);return;}setResult(e.data.result);setTime(0);};
     w.onerror=()=>{if(id!==request.current)return;w.terminate();worker.current=null;setBusy(false);setError('The calculation worker could not start. Reload or try again.');};w.postMessage(clean);
   }catch(e){setBusy(false);setError((e as Error).message);}}

@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import {visibleFrames} from '../visibility.js';
 import { useEffect, useRef, useState } from 'react';
 import T4Scene from './T4Scene.js';
@@ -25,7 +26,7 @@ export default function T4Lab(){
   const [time,setTime]=useState(0),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(120);
   const [bad,setBad]=useState<string[]>([]),[fieldKey,setFieldKey]=useState(0);
   const [units,setUnits]=useStudioUnits();
-  const clock=useRef(0),worker=useRef<Worker|null>(null),request=useRef(0),file=useRef<HTMLInputElement>(null),flight=useRef<HTMLElement>(null);
+  const clock=useRef(0),worker=useRef<CalculationJob|null>(null),request=useRef(0),file=useRef<HTMLInputElement>(null),flight=useRef<HTMLElement>(null);
   const runRef=useRef(result),playingRef=useRef(playing),speedRef=useRef(speed);runRef.current=result;playingRef.current=playing;speedRef.current=speed;
   let validation='';try{validateT4(design);}catch(e){validation=(e as Error).message;}
   const invalid=!!bad.length||!!validation,dirty=!!result&&(invalid||JSON.stringify(validateT4(result.design))!==JSON.stringify(validateT4(design)));
@@ -33,7 +34,7 @@ export default function T4Lab(){
     try{
       const d=validateT4(candidate),plan=kind==='run'?null:planT4Study(d,kind,spacing);worker.current?.terminate();setBusy(kind);setPlaying(false);setError('');setNotice('');setShare('');
       setStudy(old=>plan?{plan,rows:[],status:'running'}:old?.status==='running'?{...old,status:'cancelled'}:old);
-      const id=++request.current,w=new Worker(new URL('./t4-worker.ts',import.meta.url),{type:'module'});worker.current=w;
+      const id=++request.current,w=new CalculationJob(()=>new Worker(new URL('./t4-worker.ts',import.meta.url),{type:'module'}),'#lab-content');worker.current=w;
       const fail=(message:string)=>{setBusy('');setError(message);setStudy(old=>old?.status==='running'?{...old,status:'error'}:old);w.terminate();worker.current=null;};
       w.onerror=()=>{if(id!==request.current)return;fail('The calculation worker could not start. Reload to try again.');};
       w.onmessage=e=>{if(id!==request.current)return;
@@ -53,6 +54,7 @@ export default function T4Lab(){
     adopt(d,false,true);if(message)setError(message);return()=>worker.current?.terminate();
   },[]);
   useEffect(()=>{
+    if(!playing)return;
     const frames=visibleFrames('.phobos-flight');
 
     let raf=0,last=0,paint=0;const tick=(now:number)=>{raf=frames.request(tick);const r=runRef.current;
@@ -61,7 +63,7 @@ export default function T4Lab(){
     const pause=()=>{if(document.hidden)setPlaying(false);},motion=matchMedia('(prefers-reduced-motion: reduce)'),reduce=()=>{if(motion.matches)setPlaying(false);};
     document.addEventListener('visibilitychange',pause);motion.addEventListener('change',reduce);
     return()=>{frames.cancel(raf);document.removeEventListener('visibilitychange',pause);motion.removeEventListener('change',reduce);};
-  },[]);
+  },[playing]);
   function seek(t:number){setPlaying(false);clock.current=t;setTime(t);}
   function clearPin(){setPinned(null);requestAnimationFrame(()=>{const button=pinButton.current;if(button&&!button.disabled)button.focus();else flight.current?.focus();});}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(validateT4(design)));setNotice('T4 design saved in this browser.');setError('');}catch(e){setError((e as Error).message);}}

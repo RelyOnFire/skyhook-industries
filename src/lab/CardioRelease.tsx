@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import {visibleFrames} from '../visibility.js';
 import {useEffect,useRef,useState} from 'react';
 import type {CardioResult} from '../simulation/cardio.js';
@@ -13,7 +14,7 @@ export default function CardioRelease({source,disabled,units}:{source:CardioResu
   const [result,setResult]=useState<ReleaseResult|null>(null),[error,setError]=useState('');
   const [time,setTime]=useState(0),[playing,setPlaying]=useState(false),[studyBusy,setStudyBusy]=useState(false),[fieldKey,setFieldKey]=useState(0);
   const verdictRef=useRef<HTMLDivElement>(null);
-  const worker=useRef<Worker|null>(null),request=useRef(0);
+  const worker=useRef<CalculationJob|null>(null),request=useRef(0);
   const stale=!!result&&(invalid||percent/100!==result.fraction),blocked=disabled||invalid||busy||studyBusy;
   const n=(v:number,d=1)=>v.toLocaleString('en-US',{maximumFractionDigits:d});
   const distance=(v:number)=>`${n(v/(units.distance==='km'?1000:1))} ${units.distance}`;
@@ -23,7 +24,7 @@ export default function CardioRelease({source,disabled,units}:{source:CardioResu
   function cancel(){request.current++;worker.current?.terminate();worker.current=null;setBusy(false);}
   function run(){
     cancel();setPlaying(false);setError('');setBusy(true);
-    try{const id=++request.current,w=new Worker(new URL('./cardio-release-worker.ts',import.meta.url),{type:'module'});worker.current=w;
+    try{const id=++request.current,w=new CalculationJob(()=>new Worker(new URL('./cardio-release-worker.ts',import.meta.url),{type:'module'}),'.cardio-release');worker.current=w;
     w.onmessage=e=>{if(id!==request.current)return;w.terminate();worker.current=null;setBusy(false);if(e.data.error)setError(e.data.error);else{setResult(e.data.result);setTime(0);}};
     w.onerror=()=>{if(id!==request.current)return;cancel();setError('Release calculation could not finish. Try again.');};
     w.postMessage({design:source.design,fraction:percent/100});

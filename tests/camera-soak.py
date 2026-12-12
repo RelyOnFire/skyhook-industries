@@ -1,16 +1,18 @@
 """Run against a locally served build after campaign-closeup.browser.py generates late.json."""
-import time,os,json,statistics,sys
-from pathlib import Path
+import time,os,sys
+
 from playwright.sync_api import sync_playwright,expect
 from campaign_camera_switching import CAMERA_PROBE,choose_camera_option,activity
 
+overview='--overview' in sys.argv
+counter='overview' if overview else 'orbital'
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.getenv('CHROME') or None,args=['--disable-webgl'])
     browser=b.new_browser_cdp_session()
     p=b.new_page(viewport={'width':1280,'height':800})
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
-    p.add_init_script(CAMERA_PROBE.replace('stats.orbital++;','stats.orbital++; (window.times??=[]).push(performance.now());'))
+    p.add_init_script(CAMERA_PROBE.replace('stats.'+counter+'++;','stats.'+counter+'++; (window.times??=[]).push(performance.now());'))
     p.goto('http://127.0.0.1:4391/lab/campaign/',wait_until='networkidle')
     btn=lambda n:p.get_by_role('button',name=n,exact=True)
     p.locator('input[type=file]').set_input_files('qa/browser/campaign-closeup/late.json')
@@ -19,17 +21,23 @@ with sync_playwright() as pw:
     if btn('Dismiss message').count():btn('Dismiss message').click()
     p.add_style_tag(content='html{scroll-behavior:auto!important}')
     print('schedule bottom',p.locator('#schedules-heading').evaluate('e=>e.getBoundingClientRect().bottom'),flush=True)
-    btn('Orbital camera').click()
-    host=p.locator('.orbital-host')
-    expect(host).to_have_attribute('data-surface','ready',timeout=30000)
-    btn('Play camera').click()
+    if overview:
+        btn('3D system').click()
+        host=p.locator('.system-frame canvas')
+        expect(host).to_be_visible()
+        btn('Play simulation').click()
+    else:
+        btn('Orbital camera').click()
+        host=p.locator('.orbital-host')
+        expect(host).to_have_attribute('data-surface','ready',timeout=30000)
+        btn('Play camera').click()
     session=p.context.new_cdp_session(p)
     def sample():
         cpu=sum(i['cpuTime'] for i in browser.send('SystemInfo.getProcessInfo')['processInfo'])
         heap=session.send('Runtime.getHeapUsage')['usedSize']/1e6
         return time.monotonic(),cpu,heap
     target=btn('3D camera target')
-    for site in ('earth','moon','phobos','mercury','ceres','earth'):
+    for site in (('earth','phobos','earth') if overview else ('earth','moon','phobos','mercury','ceres','earth')):
         if target.get_attribute('data-value')!=site:choose_camera_option(target,site)
         host.scroll_into_view_if_needed()
         p.wait_for_timeout(2000)
@@ -46,7 +54,7 @@ with sync_playwright() as pw:
         assert len(frames)>1
         target.click();p.wait_for_timeout(400)
         idle=activity(p)
-        assert idle['jobs']==idle['orbital']==0,idle
+        assert idle['jobs']==idle[counter]==0,idle
         p.keyboard.press('Escape')
     print(p.evaluate('window.cameraProbe'),errors)
     assert not errors

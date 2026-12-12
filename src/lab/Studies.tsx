@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import { useEffect, useRef, useState } from 'react';
 import { environment, type Design, type Result } from '../simulation/engine.js';
 import { studyDesigns, STUDY_LABELS, deliveries, type StudyKind } from '../simulation/insights.js';
@@ -7,7 +8,7 @@ export interface StudyRow { label:string; basis?:string; result?:Result; error?:
 export default function Studies({design,rows,onRows,onClose,onSelect}:{design:Design;rows:StudyRow[];onRows:(r:StudyRow[])=>void;onClose:()=>void;onSelect:(r:Result)=>void}) {
   const lunar=environment(design).id==='moon';
   const [kind,setKind]=useState<StudyKind>('recovery'),[busy,setBusy]=useState(false),[progress,setProgress]=useState('');
-  const job=useRef<Worker|null>(null),generation=useRef(0);
+  const job=useRef<CalculationJob|null>(null),generation=useRef(0);
   useEffect(()=>()=>{generation.current++;job.current?.terminate();},[]);
   const stop=()=>{generation.current++;job.current?.terminate();job.current=null;setBusy(false);setProgress('Stopped. Completed rows remain available.');};
   async function runStudy(){
@@ -17,7 +18,7 @@ export default function Studies({design,rows,onRows,onClose,onSelect}:{design:De
       const variant=variants[i];setProgress(`Calculating ${i+1} of ${variants.length}: ${variant.label}`);
       const row=await new Promise<StudyRow>(resolve=>{
         try {
-          const worker=new Worker(new URL('./worker.ts',import.meta.url),{type:'module'});job.current=worker;
+          const worker=new CalculationJob(()=>new Worker(new URL('./worker.ts',import.meta.url),{type:'module'}),'.lab-modal');job.current=worker;
           worker.onmessage=e=>{worker.terminate();resolve(e.data.error?{label:variant.label,error:e.data.error}:{label:variant.label,result:e.data.result});};
           worker.onerror=()=>{worker.terminate();resolve({label:variant.label,error:'The calculation worker failed. Retry this study.'});};
           worker.postMessage({id:i,design:variant.design});

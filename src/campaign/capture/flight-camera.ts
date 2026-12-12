@@ -1,3 +1,4 @@
+import {observeActivity} from '../../visibility.js';
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createFlightCargo } from '../../visuals/FlightHardware.js';
@@ -40,7 +41,7 @@ export function openFlightCamera(host:HTMLElement, last:()=>Exposure, failed:()=
   scene.add(sun,sun.target);
   let renderer:T.WebGLRenderer|undefined, reflections:T.WebGLRenderTarget|undefined;
   let software:ReturnType<typeof makeSoftwareCamera>|undefined,background:ReturnType<typeof makeOrbitalBackground>|undefined;
-  let disposed=false,previous:Exposure|undefined;
+  let active=false,disposed=false,previous:Exposure|undefined;
   function useSoftware(){
     renderer?.domElement.remove();
     software=makeSoftwareCamera(host,scene,()=>draw(true));
@@ -60,7 +61,7 @@ export function openFlightCamera(host:HTMLElement, last:()=>Exposure, failed:()=
     host.dataset.graphics='webgl';
   }
   function draw(force=false) {
-    if(disposed||!host.clientWidth)return;
+    if(!active||disposed||!host.clientWidth)return;
     const f=last(), p=f.cargo, c=f.carriage;
     cargo.group.position.set(p.x,p.y,p.z);
     grapple.pose(c.x,c.z,f.stroke);
@@ -100,12 +101,13 @@ export function openFlightCamera(host:HTMLElement, last:()=>Exposure, failed:()=
     const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
     camera.aspect=w/h;camera.updateProjectionMatrix();renderer?.setSize(w,h,false);draw(true);
   }
+  const disconnect=observeActivity(host,on=>{active=on;if(on)resize();});
   const observer=new ResizeObserver(resize);observer.observe(host);
   function loss(e:Event){e.preventDefault();if(disposed||software)return;try{useSoftware();draw(true);}catch{failed();}}
   renderer?.domElement.addEventListener('webglcontextlost',loss);
   resize();
   return {draw,dispose(){
-    disposed=true;observer.disconnect();renderer?.domElement.removeEventListener('webglcontextlost',loss);
+    disposed=true;disconnect();observer.disconnect();renderer?.domElement.removeEventListener('webglcontextlost',loss);
     grapple.dispose();cargo.dispose();label.dispose();service.dispose();background?.dispose();software?.dispose();reflections?.dispose();sun.shadow.dispose();
     renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();
   }};

@@ -64,7 +64,7 @@ export default function FirstHandoff({ result, error, onRetry, onContinue }: {
     let last = performance.now(), frame = 0;
     const resetTime = () => { last = performance.now(); };
     const tick = (now: number) => {
-      const dt = Math.max(0, (now - last) / 1000);
+      const dt = Math.min(.1, Math.max(0, (now - last) / 1000));
       last = now;
       if (!document.hidden) {
         elapsed.current = Math.min(REPLAY_END, elapsed.current + dt);

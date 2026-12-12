@@ -34,7 +34,7 @@ function placeholder(id: Body) {
 export function globePainter(invalidate: () => void) {
   const discs = new Map<Body, Disc>();
   let worker: Worker | undefined;
-  let alive = true;
+  let alive = true, suspended = false;
 
   function fallback(id: Body, disc: Disc) {
     if (id === 'sun' || disc.fallback) return;
@@ -57,7 +57,7 @@ export function globePainter(invalidate: () => void) {
 
   function send(disc: Disc) {
     const request = disc.requested;
-    if (!worker || !request || disc.failed || disc.busy || request.key === disc.imageKey) return;
+    if (suspended || !worker || !request || disc.failed || disc.busy || request.key === disc.imageKey) return;
     disc.busy = true;
     try {
       worker.postMessage(request);
@@ -142,5 +142,8 @@ export function globePainter(invalidate: () => void) {
     discs.clear();
   }
 
-  return { get, dispose };
+  return { get, dispose, suspend(value:boolean){
+    suspended=value;
+    if(!value)for(const disc of discs.values())send(disc);
+  } };
 }

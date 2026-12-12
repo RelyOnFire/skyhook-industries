@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import {useEffect,useRef,useState} from 'react';
 import type {CardioDesign} from '../simulation/cardio.js';
 import type {CardioRelease} from '../simulation/cardio-release.js';
@@ -7,7 +8,7 @@ import type {StudioUnits} from './StudioUnits.js';
 export default function CardioTimingStudy({design,current,disabled,units,onSelect,onBusy}:{design:CardioDesign;current:number;disabled:boolean;units:StudioUnits;onSelect:(r:CardioRelease)=>void;onBusy:(busy:boolean)=>void}){
   const [rows,setRows]=useState<CardioRelease[]>([]),[plan,setPlan]=useState<number[]>([]);
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
-  const worker=useRef<Worker|null>(null),generation=useRef(0),runButton=useRef<HTMLButtonElement>(null);
+  const worker=useRef<CalculationJob|null>(null),generation=useRef(0),runButton=useRef<HTMLButtonElement>(null);
   function stop(){generation.current++;worker.current?.terminate();worker.current=null;setBusy(false);onBusy(false);}
   useEffect(()=>()=>{generation.current++;worker.current?.terminate();},[]);
   useEffect(()=>{if(disabled){stop();setMessage('Comparison paused. Recalculate the current pickup design or correct invalid inputs to continue.');}},[disabled]);
@@ -15,7 +16,7 @@ export default function CardioTimingStudy({design,current,disabled,units,onSelec
     stop();setError('');setMessage('');setRows([]);
     try{
       const timings=cardioTimingPlan(current);setPlan(timings);setBusy(true);onBusy(true);
-      const id=++generation.current,w=new Worker(new URL('./cardio-study-worker.ts',import.meta.url),{type:'module'});worker.current=w;
+      const id=++generation.current,w=new CalculationJob(()=>new Worker(new URL('./cardio-study-worker.ts',import.meta.url),{type:'module'}),'.cardio-timing');worker.current=w;
       w.onmessage=e=>{
         if(id!==generation.current)return;
         if(e.data.error){stop();setError(e.data.error);return;}

@@ -1,3 +1,4 @@
+import {CalculationJob} from '../visibility.js';
 import {visibleFrames} from '../visibility.js';
 import { useEffect, useRef, useState } from 'react';
 import PhobosScene from './PhobosScene.js';
@@ -25,14 +26,14 @@ export default function PhobosLab(){
   const [time,setTime]=useState(0),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(600),[inspected,setInspected]=useState<Arm>('inward');
   const [bad,setBad]=useState<string[]>([]),[fieldKey,setFieldKey]=useState(0);
   const [units,setUnits]=useStudioUnits();
-  const clock=useRef(0),worker=useRef<Worker|null>(null),request=useRef(0),file=useRef<HTMLInputElement>(null),runRef=useRef(result),flight=useRef<HTMLElement>(null);
+  const clock=useRef(0),worker=useRef<CalculationJob|null>(null),request=useRef(0),file=useRef<HTMLInputElement>(null),runRef=useRef(result),flight=useRef<HTMLElement>(null);
   const playingRef=useRef(playing),speedRef=useRef(speed);runRef.current=result;playingRef.current=playing;speedRef.current=speed;
   const dirty=!!result&&(!!bad.length||JSON.stringify(result.design)!==JSON.stringify(design));
   function run(candidate:PhobosDesign,auto=false,kind:'run'|'study'='run',spacingKm=100,focusFlight=false){
     try{
       const d=validatePhobos(candidate),plan=kind==='study'?planPhobosStudy(d,spacingKm):null;worker.current?.terminate();setBusy(kind);setPlaying(false);setError('');setNotice('');setShare('');
       setStudy(old=>plan?{plan,rows:[],status:'running'}:old?.status==='running'?{...old,status:'cancelled'}:old);
-      const id=++request.current,w=new Worker(new URL('./phobos-worker.ts',import.meta.url),{type:'module'});worker.current=w;
+      const id=++request.current,w=new CalculationJob(()=>new Worker(new URL('./phobos-worker.ts',import.meta.url),{type:'module'}),'#lab-content');worker.current=w;
       const fail=(message:string)=>{request.current++;w.terminate();worker.current=null;setBusy('');setError(message);setStudy(old=>old?.status==='running'?{...old,status:'error'}:old);};
       w.onerror=()=>{if(id!==request.current)return;fail('The calculation worker could not start. Try running the flight again.');};
       w.onmessage=e=>{if(id!==request.current)return;
@@ -55,6 +56,7 @@ export default function PhobosLab(){
     return()=>worker.current?.terminate();
   },[]);
   useEffect(()=>{
+    if(!playing)return;
     const frames=visibleFrames('.phobos-flight');
 
     let raf=0,last=0,paint=0;
@@ -65,7 +67,7 @@ export default function PhobosLab(){
     const pause=()=>{if(document.hidden)setPlaying(false);},motion=matchMedia('(prefers-reduced-motion: reduce)'),reduce=()=>{if(motion.matches)setPlaying(false);};
     document.addEventListener('visibilitychange',pause);motion.addEventListener('change',reduce);
     return()=>{frames.cancel(raf);document.removeEventListener('visibilitychange',pause);motion.removeEventListener('change',reduce);};
-  },[]);
+  },[playing]);
   function seek(t:number){setPlaying(false);clock.current=t;setTime(t);}
   function clearPin(){setPinned(null);requestAnimationFrame(()=>{const button=pinButton.current;if(button&&!button.disabled)button.focus();else flight.current?.focus();});}
   function save(){try{if(bad.length)throw Error('Correct the highlighted fields before saving.');localStorage.setItem(KEY,JSON.stringify(validatePhobos(design)));setNotice('Phobos design saved in this browser.');setError('');}catch(e){setError((e as Error).message);}}

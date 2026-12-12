@@ -292,7 +292,8 @@ export function createSystemCamera(canvas:HTMLCanvasElement,read:()=>Scene){
   }
   let foreground=false;
   function resume(){
-    clock.reset();frames.block(!foreground||suspended||document.hidden||!inViewport);
+    const blocked=!foreground||suspended||document.hidden||!inViewport;
+    clock.reset();frames.block(blocked);spheres.suspend(blocked);
     invalidate();
   }
   const resize=new ResizeObserver(invalidate);resize.observe(canvas);

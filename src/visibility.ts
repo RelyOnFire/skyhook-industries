@@ -1,9 +1,10 @@
 // One observer per active view. Never poll for visibility from a sleeping frame.
-export function observeActivity(owner: Element, change: (active:boolean)=>void) {
-  let visible = false, previous:boolean|undefined, timer=0;
+export function observeActivity(owner: Element, change: (active:boolean)=>void, selector?:string) {
+  let visible = false, previous:boolean|undefined, timer=0,disposed=false;
   const sync = () => {
+    if(disposed)return;
     const modal=document.querySelector('dialog:modal,[aria-modal="true"]:not([hidden])');
-    const picker=document.querySelector('[role="listbox"]:not([hidden]),[aria-haspopup="listbox"][aria-expanded="true"]');
+    const picker=document.querySelector('.brand-mobile[open],[role="listbox"]:not([hidden]),[aria-haspopup="listbox"][aria-expanded="true"]');
     const select=document.activeElement;
     const native=select instanceof HTMLSelectElement &&
       (CSS.supports('selector(select:open)') ? select.matches(':open') : select.dataset.picking==='true');
@@ -14,13 +15,20 @@ export function observeActivity(owner: Element, change: (active:boolean)=>void) 
     if(e.target instanceof HTMLSelectElement){
       const start=e.type==='pointerdown'||(e instanceof KeyboardEvent && [' ','F4','ArrowDown'].includes(e.key));
       if(start)e.target.dataset.picking='true';
-      else if(e.type!=='keydown'||(e instanceof KeyboardEvent&&['Enter','Escape'].includes(e.key)))delete e.target.dataset.picking;
+      else if(['change','focusout'].includes(e.type)||(e instanceof KeyboardEvent&&['Enter','Escape'].includes(e.key)))delete e.target.dataset.picking;
     }
     clearTimeout(timer);timer=window.setTimeout(sync,0);
   };
-  const io=new IntersectionObserver(entries=>{visible=entries[entries.length-1].isIntersecting;sync()});
+  const io=new IntersectionObserver(entries=>{const current=entries[entries.length-1];if(current.target===owner){visible=current.isIntersecting;sync()}});
   io.observe(owner);
   const mo=new MutationObserver(entries=>{
+    // React swaps the whole workbench for the guided first flight.
+    if(selector&&!owner.isConnected){
+      const replacement=document.querySelector(selector);
+      if(replacement){
+        io.unobserve(owner);owner=replacement;visible=false;sync();io.observe(owner);
+      }
+    }
     if(entries.some(e=>e.type==='attributes'||Array.from(e.addedNodes).concat(Array.from(e.removedNodes)).some(n=>
       n instanceof Element && (n.matches('dialog,[role=listbox],[aria-modal]')||n.querySelector('dialog,[role=listbox],[aria-modal]')))))sync();
   });
@@ -29,7 +37,7 @@ export function observeActivity(owner: Element, change: (active:boolean)=>void) 
   events.forEach(type=>document.addEventListener(type,input,true));
   document.addEventListener('visibilitychange',sync);
   sync();
-  return ()=>{io.disconnect();mo.disconnect();clearTimeout(timer);
+  return ()=>{disposed=true;io.disconnect();mo.disconnect();clearTimeout(timer);
     events.forEach(type=>document.removeEventListener(type,input,true));
     document.removeEventListener('visibilitychange',sync);};
 }
@@ -45,15 +53,59 @@ export function visibleFrames(owner:Element|string) {
   return {
     request(cb:FrameRequestCallback){
       pending=cb;
+      if(stop){schedule();return frame;}
       const element=typeof owner==='string'?document.querySelector(owner):owner;
-      if(!stop&&element)stop=observeActivity(element,value=>{
+      if(element)stop=observeActivity(element,value=>{
         active=value;if(!value){window.cancelAnimationFrame(frame);frame=0;}else schedule();
       });
-      if(!element)active=true;
+      if(!element){
+        // A guided page can temporarily replace the workbench panel.
+        // Its own replay has a separate clock.
+        const root=document.getElementById('lab-content');
+        if(root)stop=observeActivity(root,value=>{
+          active=value;
+          if(value)schedule();else{window.cancelAnimationFrame(frame);frame=0;}
+        });
+      }
       schedule();return frame;
     },
     cancel(_id:number){
       window.cancelAnimationFrame(frame);frame=0;pending=undefined;stop?.();stop=undefined;active=false;
     }
   };
+}
+
+// Dedicated workers cannot pause a synchronous solver. These jobs are pure,
+// deterministic and single-input. On resume replay the input, suppressing
+// progress rows already delivered. Never use for storage or network effects.
+export class CalculationJob {
+  onmessage: ((event:MessageEvent)=>void)|null=null;
+  onerror: (()=>void)|null=null;
+  private running?:Worker;
+  private stop?:()=>void;
+  private delivered=0;
+  constructor(private create:()=>Worker,private selector:string){}
+  postMessage(input:unknown){
+    const owner=document.querySelector(this.selector);
+    if(!owner)throw Error('Calculation owner unavailable');
+    this.stop=observeActivity(owner,active=>{
+      if(!active){this.release();return;}
+      try{
+        const worker=this.running=this.create();
+        let seen=0;
+        worker.onmessage=e=>{
+          if(this.running!==worker||seen++<this.delivered)return;
+          this.delivered++;
+          this.onmessage?.(e);
+        };
+        worker.onerror=()=>{if(this.running===worker)this.onerror?.();};
+        worker.postMessage(input);
+      }catch{this.terminate();this.onerror?.();}
+    },this.selector);
+  }
+  private release(){
+    this.running?.terminate();
+    this.running=undefined;
+  }
+  terminate(){this.stop?.();this.stop=undefined;this.release();}
 }

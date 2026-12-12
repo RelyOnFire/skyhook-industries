@@ -1,3 +1,4 @@
+import {observeActivity} from '../visibility.js';
 import {useEffect,useLayoutEffect,useRef,useState, type ReactNode} from 'react';
 import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -32,12 +33,14 @@ export default function LaunchViewport({stage,progress,build,fallback}:{stage:nu
         m.envMap=studio.texture;m.envMapIntensity=.72;m.needsUpdate=true;
       }});
     room.dispose();pmrem.dispose();
-    draw.current=()=>{if(disposed||lost||!root.clientWidth)return;world.pose(frame.current.stage,frame.current.progress);renderer.render(world.scene,world.camera);};
+    let active=false;
+    draw.current=()=>{if(!active||disposed||lost||!root.clientWidth)return;world.pose(frame.current.stage,frame.current.progress);renderer.render(world.scene,world.camera);};
     const resize=()=>{renderer.setSize(root.clientWidth,root.clientWidth*.62,false);draw.current();};
     const ro=new ResizeObserver(resize);ro.observe(root);
     const loss=(e:Event)=>{e.preventDefault();lost=true;setFailed(true);};renderer.domElement.addEventListener('webglcontextlost',loss);
+    const disconnect=observeActivity(root,on=>{active=on;if(on)resize();});
     resize();setReady(true);
-    return()=>{disposed=true;draw.current=()=>{};ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',loss);
+    return()=>{disposed=true;disconnect();draw.current=()=>{};ro.disconnect();renderer.domElement.removeEventListener('webglcontextlost',loss);
       textures.forEach(t=>t.dispose());world.dispose();studio.dispose();renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();};
   },[build]);
   return <div className="departure-visual" data-renderer={ready&&!failed?'webgl':'diagram'}><div ref={host} className="departure-webgl" aria-hidden="true" hidden={!ready||failed}/>{(!ready||failed)&&fallback}</div>;
