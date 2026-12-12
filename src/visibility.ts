@@ -82,16 +82,22 @@ export class CalculationJob {
   onmessage: ((event:MessageEvent)=>void)|null=null;
   onerror: (()=>void)|null=null;
   private running?:Worker;
+  private prepared?:Worker;
   private stop?:()=>void;
   private delivered=0;
   constructor(private create:()=>Worker,private selector:string){}
   postMessage(input:unknown){
     const owner=document.querySelector(this.selector);
     if(!owner)throw Error('Calculation owner unavailable');
+    // Construct synchronously so callers retain their startup error paths.
+    // No calculation is submitted before the visibility gate opens.
+    const first=this.prepared=this.create();
+    first.onerror=()=>{if(this.prepared===first)this.onerror?.();};
     this.stop=observeActivity(owner,active=>{
       if(!active){this.release();return;}
       try{
-        const worker=this.running=this.create();
+        const worker=this.running=this.prepared??this.create();
+        this.prepared=undefined;
         let seen=0;
         worker.onmessage=e=>{
           if(this.running!==worker||seen++<this.delivered)return;
@@ -107,5 +113,9 @@ export class CalculationJob {
     this.running?.terminate();
     this.running=undefined;
   }
-  terminate(){this.stop?.();this.stop=undefined;this.release();}
+  terminate(){
+    this.stop?.();this.stop=undefined;
+    this.prepared?.terminate();this.prepared=undefined;
+    this.release();
+  }
 }
