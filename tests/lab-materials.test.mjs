@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {screens,reference,entries,importedMaterial} from '../.lab-test/simulation/material-screen.js';
+import {rawPbo,deratedPbo,screens,reference,entries,importedMaterial} from '../.lab-test/simulation/material-screen.js';
 import {properties} from '../.lab-test/simulation/engine.js';
 test('reference taper reproduces v0.4 mass and inverse payload',()=>{
  for(const [s,t] of [[4,639.9],[6,288.8],[8,188.4],[10,143.8]])assert.equal(reference.size(s).mass.toFixed(1),String(t));
@@ -25,4 +25,21 @@ test('unknowns cannot silently enter the simulation',()=>{
  else assert.equal(importedMaterial(p,false).design.ultimateGPa,e.stress);
  }
  assert.throws(()=>importedMaterial(new URLSearchParams('sample=cnt&rho=Infinity&basis=upper'),false));
+});
+test('indentation stays outside graphene presets and old upper links cannot restore it',()=>{
+ const old=new URLSearchParams('sample=poly&basis=upper&stress=&rho=');
+ assert.throws(()=>importedMaterial(old,false));
+ old.set('sample','single');
+ assert.equal(importedMaterial(old,false).design.ultimateGPa,30.48);
+ assert.ok(entries.every(e=>e.method));
+});
+test('matched taper, hub-relative velocity and fixed Zylon comparison',()=>{
+ const moon=screens.find(x=>x.name.startsWith('Moon'));
+ assert.equal(moon.tipSpeed,.4);
+ assert.ok(moon.taper>1);
+ assert.equal(screens.at(-1).taper,reference.size(reference.threshold).taper);
+ assert.equal(screens.find(x=>x.name.includes('anchored')).taper,1);
+ assert.equal(rawPbo.toFixed(2),'3.72');
+ assert.equal(deratedPbo.toFixed(3),'1.394');
+ assert.equal(screens.filter(x=>x.s<=deratedPbo).length,5);
 });

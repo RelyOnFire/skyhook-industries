@@ -1,3 +1,4 @@
+import {earthAltitudes,atmosphereSource} from '../simulation/earth-altitudes.js';
 import {CalculationJob,visibleFrames} from '../visibility.js';
 import {importedMaterial} from '../simulation/material-screen.js';
 import { earthDesignReason, earthDesignUrl } from '../simulation/expedition-design.js';
@@ -273,6 +274,7 @@ export default function Lab({initialArchitecture='single-stage-rotovator'}:{init
        <div role="status">{loadedMaterial.label} · {(design.ultimateGPa*1000/design.density/design.safetyFactor).toFixed(3)} MJ/kg allowable scenario.
        {result&&!busy&&!dirty&&<> Minimum simulated margin {result.minMargin.toFixed(2)}×. {result.minMargin>=1?'Tensile check clears over the simulated interval.':'Below strength requirement. Try a taper or smaller payload.'} {result.reason}</>}</div>}
     </div>}
+    {!lunar&&<details style={{fontSize:15,lineHeight:1.55,margin:'8px 0'}}><summary style={{cursor:'pointer',color:'#f4b17e'}}>Earth tip altitude · 100 km reference vs 150 km rendezvous</summary><p>{earthAltitudes} <a href={atmosphereSource}>US Standard Atmosphere 1976 ↗</a></p></details>}
     <UnitPicker units={units} onChange={setUnits}/>
     <div className="experiment-strip" aria-label="Experiment presets"><span>START WITH</span>{presets.map((p, i) => <button key={p.id} onClick={() => { setChallenge(null);challengeRef.current=null;setGuide(null);adopt({ ...p.design }); setMobile('fly'); }} title={p.description}>
       <span className="preset-number">0{i + 1}</span>{lunar?p.name:['Orbital relay', 'No reboost', 'Material limit', 'Long reach'][i]}<span aria-hidden="true">↗</span>
