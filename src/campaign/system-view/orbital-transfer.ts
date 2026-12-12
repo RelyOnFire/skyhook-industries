@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {makeGrapple} from '../capture/Grapple.js';
-import {createTipInstruments} from './orbital-head.js';
+import {createTipInstruments,createCaptureStop} from './orbital-head.js';
 import {createOrbitalFreight} from './orbital-freight.js';
 import {transferPose,type TransferView} from './orbital-transfer-pose.js';
 import type {OrbitalShot} from './orbital-camera.js';
@@ -9,11 +9,13 @@ export function createOrbitalTransfer(){
   const group=new T.Group();
   let grapple:ReturnType<typeof makeGrapple>|undefined;
   let scope:ReturnType<typeof createTipInstruments>|undefined;
+  let stop:ReturnType<typeof createCaptureStop>|undefined;
   let cargo:ReturnType<typeof createOrbitalFreight>|undefined,lastCargo='';
   return {group,update(t:TransferView,cargoPresent=true){
     const pose=transferPose(t),hasGrapple=t.mode==='tether';
     if(hasGrapple&&!grapple){
       grapple=makeGrapple();scope=createTipInstruments();
+      stop=createCaptureStop();scope.group.add(stop.group);
       grapple.base.add(scope.group);group.add(grapple.base);
     }
     if(grapple){
@@ -21,6 +23,7 @@ export function createOrbitalTransfer(){
       if(hasGrapple){
         grapple.pose(pose.head.x,pose.head.z,pose.pin);
         scope!.group.position.set(pose.head.x,0,pose.head.z);
+        stop!.pose(pose.shoe,pose.grip);
       }
     }
     if(cargo)cargo.group.visible=cargoPresent;
@@ -35,7 +38,7 @@ export function createOrbitalTransfer(){
     cargo.group.position.set(pose.eye.x,pose.eye.y,pose.eye.z);
     cargo.group.rotation.set(0,pose.yaw,pose.roll,'ZXY');
     group.updateMatrixWorld(true);
-  },dispose(){grapple?.dispose();scope?.dispose();cargo?.dispose();}};
+  },dispose(){grapple?.dispose();scope?.dispose();stop?.dispose();cargo?.dispose();}};
 }
 
 const target=new T.Vector3(),eye=new T.Vector3(),down=new T.Vector3(.08,-.13,0);

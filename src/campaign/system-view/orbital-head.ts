@@ -30,3 +30,30 @@ export function createTipInstruments(){
   w.bake();w.group.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;}});
   return w;
 }
+
+// A sliding crown stop absorbs approach motion. Two rollers clamp the
+// front and back faces of the ring during pin travel and open under load.
+export function createCaptureStop(){
+  const housing=workshop(),slider=workshop();
+  const alloy=housing.finish('Damper cylinder','#c3cdd5',.46,.32),
+    dark=housing.finish('Contact pads','#303941',.24,.54),
+    amber=housing.finish('Moving yoke','#eba94d',.38,.36);
+  housing.rod(vec(0,.63,0),vec(0,1,0),.105,alloy);
+  for(const y of [.64,.69,.87])housing.rod(vec(0,y,0),vec(0,y+.024,0),.115,dark);
+  slider.rod(vec(0,.05,0),vec(0,.70,0),.057,alloy);
+  slider.box(0,.016,0,.22,.032,.12,dark);
+  slider.box(0,.061,0,.24,.058,.30,amber);
+  housing.bake();slider.bake();housing.group.add(slider.group);
+  const jaws=[-1,1].map(side=>{
+    const jaw=workshop();
+    jaw.box(0,.005,0,.08,.113,.044,alloy);
+    jaw.rod(vec(-.084,-.070,0),vec(.084,-.070,0),.034,dark);
+    jaw.rod(vec(-.091,-.070,0),vec(.091,-.070,0),.018,amber);
+    jaw.bake();slider.group.add(jaw.group);
+    return {jaw,side};
+  });
+  return {group:housing.group,pose(height:number,grip:number){
+    slider.group.position.y=height;
+    for(const {jaw,side} of jaws)jaw.group.position.z=side*(.104+.054*(1-grip));
+  },dispose(){for(const {jaw} of jaws)jaw.dispose();slider.dispose();housing.dispose();}};
+}

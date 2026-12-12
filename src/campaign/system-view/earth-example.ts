@@ -16,7 +16,13 @@ export function earthExample(seconds:number) {
     const [end,p1,t1]=cues[i];
     if (local>end) continue;
     const [begin,p0,t0]=cues[i-1], t=(local-begin)/(end-begin);
-    progress=p0+(p1-p0)*t;
+    // Match the slopes on either side of contact and separation, even
+    // when neighbouring shots compress different amounts of viewing time.
+    const slope=(j:number)=>{
+      const lo=cues[Math.max(0,j-1)],hi=cues[Math.min(cues.length-1,j+1)];
+      return (hi[1]-lo[1])/(hi[0]-lo[0]);
+    };
+    progress=p0+(p1-p0)*t*t*(3-2*t)+(end-begin)*t*(1-t)*((1-t)*slope(i-1)-t*slope(i));
     const ease=i===5?t*t*(3-2*t):t;
     orbitSeconds=t0+(t1-t0)*ease;
     break;
