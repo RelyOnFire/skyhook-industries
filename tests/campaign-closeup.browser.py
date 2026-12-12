@@ -293,7 +293,7 @@ def main():
             expect(phase).to_contain_text('Outward terminal')
             phobos = natural.get_by_role('img', name='Phobos orbital camera', exact=True)
             views = []
-            for name in ('Anchor profile','Outward berth','Mars-facing berth'):
+            for name in ('Mars orbit','Anchor profile','Outward berth','Mars-facing berth'):
                 btn = stations.get_by_role('button',name=name,exact=True)
                 btn.click()
                 expect(btn).to_have_attribute('aria-pressed','true')
@@ -418,7 +418,19 @@ def main():
             photo = phobos.locator('canvas').screenshot(path=str(out / f'orbital-phobos-{graphics}-{width}.png'))
             expect(speed).to_have_count(0)
             assert photo != still, 'Earth and Phobos should have different surfaces'
-            # The old view showed Mars alone. A different picture is insufficient.
+            if fleet['ports']['phobos']['level']:
+                expect(dialog.get_by_role('button',name='Mars orbit',exact=True)).to_have_attribute('aria-pressed','true')
+                dialog.get_by_role('button', name='Play camera', exact=True).click()
+                camera.wait_for_timeout(1450)
+                dialog.get_by_role('button', name='Pause camera', exact=True).click()
+                moved=phobos.locator('canvas').screenshot()
+                assert moved!=photo, 'The Mars orbit view must move on playback'
+                camera.wait_for_timeout(200)
+                assert moved==phobos.locator('canvas').screenshot(), 'Mars orbit continued after pause'
+                dialog.get_by_role('button',name='Anchor profile',exact=True).click()
+                camera.wait_for_timeout(250)
+                photo=phobos.locator('canvas').screenshot()
+            # Verify the separate body-fixed profile still shows illuminated rock.
             landscape = check_phobos_landscape(camera.screenshot(), camera, width, height, bool(fleet['ports']['phobos']['level']))
             report.setdefault('phobos_landscape', {})[graphics] = landscape
             dialog.get_by_role('button', name='Play camera', exact=True).click()

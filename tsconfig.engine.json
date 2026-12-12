@@ -12,6 +12,7 @@
     "src/missions/finlay-model.ts",
     "src/components/flight-story-motion.ts",
     "src/campaign/model.ts",
+    "src/campaign/milestone-guide.ts",
     "src/campaign/forecast.ts",
     "src/campaign/orbital-events.ts",
     "src/campaign/orbital-pickups.ts",

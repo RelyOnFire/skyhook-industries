@@ -130,7 +130,7 @@ function webglFeed(host:HTMLElement,invalidate:()=>void,lost:()=>void):Feed|'cpu
       renderer.render(wide,span.view);return;
     }
     const closeup=shot.transfer??emptyPhobosBerth(shot);
-    const showBus=!closeup&&phobosMode!=='anchor';
+    const showBus=!closeup&&phobosMode!=='anchor'&&phobosMode!=='orbit';
     if(stage.visible!==showBus){
       // Recenter only the light's shadow volume. Preserve the solar direction
       // when the video switches between the service bus and the tether tip.
@@ -266,7 +266,7 @@ export function createOrbitalCamera(host:HTMLElement,read:()=>OrbitalShot,onExam
     if(!feed)return;
     if(ended){onPreviewEnd?.();return;}
     if(!moving)return;
-    const animation=current.site!=='phobos'||current.transfer||handling||current.phobosStation==='marsward';
+    const animation=current.site!=='phobos'||current.transfer||handling||current.phobosStation==='marsward'||current.phobosStation==='orbit';
     if(animation)schedule();
     else if(preview)idleTimer=window.setTimeout(schedule,(duration-seconds)*1000);
   }

@@ -67,3 +67,11 @@
   .orbital-host[data-framing=span]~.orbital-arm-scale .arm-stations{display:none}
   .orbital-host[data-framing=span]~.orbital-arm-scale{width:auto}
 }
+
+/* In the orbit plot the entire path, including the outer terminal, must
+   stay above the controls even with a tall live manifest. */
+.orbital-expanded.orbit-layout{display:grid;grid-template-rows:minmax(220px,1fr) auto;overflow-y:auto}
+.orbital-expanded.orbit-layout .orbital-screen,
+.orbital-expanded.orbit-layout .orbital-deck{position:relative;inset:auto}
+.orbital-expanded.orbit-layout .orbital-host{height:100%;min-height:0}
+.orbital-expanded.orbit-layout .orbital-deck{padding-top:0;background:#091116}

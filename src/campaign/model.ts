@@ -638,18 +638,18 @@ export function resupply(world: Campaign): Campaign {
 }
 export function objectives(world: Campaign) {
   return [
-    { name: 'Establish a lunar foothold', detail: 'Deliver 30 t to the Moon and commission the lunavator.', done: world.ports.moon.level > 0 },
-    { name: 'Open the return corridor', detail: 'Send lunar cargo back to Earth and let it arrive.', done: world.lunarReturnedT > 0 },
-    { name: 'Anchor the Mars network', detail: 'Deliver 30 t to Phobos and commission its anchored hub.', done: world.ports.phobos.level > 0 },
-    { name: 'Grow beyond the first flight', detail: 'Upgrade the lunavator or Phobos hub to tier 2.', done: world.ports.moon.level >= 2 || world.ports.phobos.level >= 2 },
+    { name: 'Establish a lunar foothold', detail: 'Send 30 t of construction material from Earth to the Moon in three 10 t tug flights. Advance time until it arrives, then choose Commission lunavator.', done: world.ports.moon.level > 0 },
+    { name: 'Open the return corridor', detail: 'Send construction material or equipment from the Moon to your Earth depot. Advance time until delivery.', done: world.lunarReturnedT > 0 },
+    { name: 'Anchor the Mars network', detail: 'Deliver 30 t of construction material to Phobos by tug. After delivery, choose Commission anchor hub at Phobos.', done: world.ports.phobos.level > 0 },
+    { name: 'Grow beyond the first flight', detail: 'Stock 60 t of construction material at either the Moon or Phobos. Select ↑ 60 t at that outpost to reach tier 2.', done: world.ports.moon.level >= 2 || world.ports.phobos.level >= 2 },
   ];
 }
 export function networkObjectives(w: Campaign) {
   return [
-    {name:'Process the Moon',detail:'Install a lunar processor and keep it supplied with equipment.',done:w.ports.moon.industry},
-    {name:'Connect the outer depot',detail:'Deliver lunar construction material directly to Phobos.',done:w.lunarPhobosDeliveredT>0},
-    {name:'Establish a regular service',detail:'Complete three departures and a delivery on one Moon–Phobos construction service.',done:w.services.some(s=>s.from==='moon'&&s.to==='phobos'&&s.kind==='materials'&&s.dispatched>=3&&s.deliveredT>0)},
-    {name:'Support Mars operations',detail:'Install the Phobos staging depot and earn 100 operations points.',done:w.marsOperations>=100},
+    {name:'Process the Moon',detail:'Deliver 20 t of construction material and 5 t of equipment to the Moon. Choose Install lunar processor.',done:w.ports.moon.industry},
+    {name:'Connect the outer depot',detail:'Send construction material from the Moon to your Phobos depot. Wait for delivery. Equipment and customer orders do not count.',done:w.lunarPhobosDeliveredT>0},
+    {name:'Establish a regular service',detail:'Schedule construction material from the Moon to Phobos. Keep the same service for 3 departures and 1 delivery. One-off flights and equipment shipments do not count.',done:w.services.some(s=>s.from==='moon'&&s.to==='phobos'&&s.kind==='materials'&&s.dispatched>=3&&s.deliveredT>0)},
+    {name:'Support Mars operations',detail:'Install the Mars staging depot at Phobos with 20 t of construction material and 5 t of equipment. Keep it supplied for 100 operating days.',done:w.marsOperations>=100},
   ];
 }
 
@@ -733,8 +733,8 @@ export function toggleMirrorLaunches(w: Campaign): Campaign {
 }
 export function solarObjectives(w: Campaign) {
   return [
-    {name:'Establish the Mercury base',detail:'Open the expedition, commission its rotovator and install a refinery.',done:w.ports.mercury.industry},
-    {name:'Build the mirror pipeline',detail:'Install mirror works and a mirror launch array at Mercury.',done:w.solar.mirrorWorks&&w.solar.launchArray},
+    {name:'Establish the Mercury base',detail:'Fund the expedition at Earth with 60 t of construction material and 20 t of equipment. At Mercury, use 30 t of material for the rotovator, then 20 t of material and 5 t of equipment for the refinery.',done:w.ports.mercury.industry},
+    {name:'Build the mirror pipeline',detail:'Build the mirror works at Mercury, then the launch array. Each needs 40 t of construction material and 10 t of equipment.',done:w.solar.mirrorWorks&&w.solar.launchArray},
     {name:'First light',detail:'Launch mirrors and wait for at least 10 t to join the swarm.',done:w.solar.deployedT>=10-EPS},
     {name:'A growing solar swarm',detail:'Deploy 100 t of mirrors: 10 km² under the scenario area assumption.',done:w.solar.deployedT>=100-EPS},
   ];
@@ -794,10 +794,10 @@ function beltCycle(w:Campaign) {
 }
 export function beltObjectives(w:Campaign) {
   return [
-    {name:'Prepare the belt expedition',detail:'Connect swarm power, deploy 2,000 t, then fund Ceres from a tier-2 Phobos staging hub.',done:w.belt.unlocked},
-    {name:'Establish the Ceres works',detail:'Deliver supplies from Phobos, commission the Ceres rotovator and install water extraction.',done:w.ports.ceres.industry},
-    {name:'Fuel from the belt',detail:'Install the Phobos propellant works and process at least 10 t of returned Ceres water.',done:w.belt.refinedT>=10-EPS},
-    {name:'Make the belt a regular supplier',detail:'Process 100 t of Ceres water; keep a return service with three departures and a delivery.',done:w.belt.refinedT>=100-EPS&&w.services.some(s=>waterRoute(s.from,s.to)&&s.kind==='water'&&s.dispatched>=3&&s.deliveredT>0)},
+    {name:'Prepare the belt expedition',detail:'Connect swarm power and deploy 2,000 t of mirrors. Fund Ceres at tier-2 Phobos with 60 t of construction material and 20 t of equipment.',done:w.belt.unlocked},
+    {name:'Establish the Ceres works',detail:'Ship 50 t of construction material and 5 t of equipment from Phobos to Ceres. Use 30 t of material for the rotovator and the rest for water extraction.',done:w.ports.ceres.industry},
+    {name:'Fuel from the belt',detail:'Build the Phobos propellant works with 40 t of construction material and 10 t of equipment. Return water from Ceres and refine 10 t.',done:w.belt.refinedT>=10-EPS},
+    {name:'Make the belt a regular supplier',detail:'Schedule water from Ceres to Phobos. Keep one service for 3 departures and 1 delivery, and refine 100 t of water at Phobos.',done:w.belt.refinedT>=100-EPS&&w.services.some(s=>waterRoute(s.from,s.to)&&s.kind==='water'&&s.dispatched>=3&&s.deliveredT>0)},
   ];
 }
 

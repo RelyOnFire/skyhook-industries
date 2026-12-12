@@ -222,3 +222,31 @@
   .map-inspector[data-display=map] .map-inspector-actions{grid-area:actions;display:flex;gap:4px;min-width:0}
   .map-inspector-actions .map-chase{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* The objective and the current inventory stay readable at a glance. */
+.campaign .ops-next .campaign-eyebrow{font-size:11px!important;letter-spacing:.13em}
+.campaign .ops-next h2{font-size:20px;margin:4px 0}
+.campaign .next-copy{max-width:84ch;min-width:0}
+.campaign .ops-next .next-detail,.campaign .ops-next .next-forecast{font-size:15px;line-height:1.5;color:#d9e2e5}
+.campaign .ops-next .next-status,.campaign .ops-next .next-advice{font-size:14px;line-height:1.5;margin-top:6px;color:#a6d9d4}
+.campaign .next-actions :is(a,button){font-size:14px}
+.campaign .next-actions{flex-direction:column;align-items:stretch;text-align:center;gap:4px}
+.campaign .next-actions .next-power{background:#28211d}
+.campaign :is(.campaign-hint,.campaign-schedule-form label,.outpost .tiny,.service-row p,.service-row-controls small){font-size:13px;line-height:1.45}
+.campaign :is(.service-row,#schedules-heading){scroll-margin-top:160px}
+@media(max-width:760px){
+  .campaign .next-index{display:none}
+  .campaign .ops-next{flex-wrap:wrap}
+  .campaign .ops-next .next-actions{flex:1 0 100%;flex-direction:row;align-items:center;flex-wrap:wrap}
+  .campaign .next-actions>button:first-child{max-width:none}
+  .campaign .next-actions :is(a,button){font-size:13px}
+}
+
+.campaign .milestone-columns li b{font-size:15px}
+.campaign .milestone-columns li p{font-size:14px;color:#bccbd0;line-height:1.55}
+.campaign .campaign-fields label,.campaign .campaign-service small{font-size:13px}
+.campaign .guided-service{border-top:2px solid #e6a370;padding:14px 10px;background:#d9925410;gap:12px}
+.campaign .schedule-guide{grid-column:1/-1;color:#e3e9eb;font-size:14px}
+.campaign .schedule-guide b{color:#f3b88f}
+.campaign .guided-service button{color:#12191c;background:#f0b285}
+.campaign .guided-service button:hover:not(:disabled){background:#ffc49c}

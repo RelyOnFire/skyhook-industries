@@ -1,3 +1,4 @@
+import {milestoneGuide} from './milestone-guide.js';
 import { useEffect, useRef, useState } from 'react';
 import { tetherCapacity, BELT, beltObjectives, beltProduction, developmentObjectives, developmentProjects, build, buildCost, CARGO, INDUSTRY, industryStatus, installIndustry, contractRemaining, isCustomerFreight, serviceFlightPlan, LIMITS, mercuryProduction, networkObjectives, objectives, powerObjectives, removeService, resupply, SITE, SITES, siteLocked, solarObjectives, swarmPower, toggleService, type Campaign, type CargoKind, type SiteId } from './model.js';
 import { FacilityDrawing } from './NetworkMap.js';
@@ -64,10 +65,10 @@ export function Outposts({world,busy,selected,onSelect,act,prepare,onEarthDesign
   </section>;
 }
 
-export function NextMove({world,onSelect,onMilestones,onOutlook,onTract}:{world:Campaign;onSelect:(site:SiteId)=>void;onMilestones:()=>void;onOutlook:()=>void;onTract:()=>void}) {
+export function NextMove({world,prepare,onSelect,onMilestones,onOutlook,onTract}:{world:Campaign;prepare:Prepare;onSelect:(site:SiteId)=>void;onMilestones:()=>void;onOutlook:()=>void;onTract:()=>void}) {
   const chapters=[objectives(world),networkObjectives(world),solarObjectives(world),powerObjectives(world),beltObjectives(world),developmentObjectives(world)], all=chapters.flat(), done=all.filter(g=>g.done).length;
   const chapter=chapters.findIndex(gs=>gs.some(g=>!g.done)), next=all.find(g=>!g.done);
-  const targets:SiteId[]=['moon','moon','phobos','moon','moon','phobos','phobos','phobos','mercury','mercury','mercury','mercury','mercury','mercury','mercury','mercury','phobos','ceres','phobos','ceres'];
+  const guide=next?milestoneGuide(world,all.indexOf(next),prepare,onSelect):undefined;
   const outlook=useOngoingForecast(world,!next&&world.day<LIMITS.days);
   const scaleTarget=[100000,200000,400000,800000].find(mass=>world.solar.deployedT<mass);
   const gained=outlook?outlook.swarmLater-outlook.swarmNow:0;
@@ -87,14 +88,14 @@ export function NextMove({world,onSelect,onMilestones,onOutlook,onTract}:{world:
     <div className="next-copy">
       <p className="campaign-eyebrow">{next?'NEXT MILESTONE':'ONGOING OPERATIONS'}</p>
       <h2>{next?.name||(scaleTarget?'Grow the swarm to '+n(scaleTarget,0)+' t deployed':'Sustain the industrial network')}</h2>
-      {next?<p>{next.detail}</p>:<>
+      {next?<><p className="next-detail">{next.detail}</p>{guide&&<p className="next-status">{guide.status}</p>}</>:<>
         <p className="next-forecast">{outlook?<>Current schedules project <b>+{n(gained)} t mirrors</b> and <b>+{n(powerGain)} GW returned</b> over {n(outlook.days)} days.</>:world.day>=LIMITS.days?'Your network reached the simulation horizon.':'Calculating the 90-day forecast…'}</p>
         {scaleTarget&&<progress className="next-progress" aria-label={'Progress toward '+n(scaleTarget,0)+' t deployed'} value={world.solar.deployedT} max={scaleTarget}/>}
         <p className="next-advice">{advice}</p>
       </>}
     </div>
     <div className="next-actions">
-      {next?(chapter===5?<a className="next-power" href="#development-operations">Plan industrial expansion ↗</a>:chapter===4?<a className="next-power" href="#belt-operations">Open belt operations ↗</a>:chapter===3?<a className="next-power" href="#swarm-power">{world.solar.powerLink?'View power loop ↗':'Connect the power loop ↗'}</a>:<button onClick={()=>onSelect(targets[all.indexOf(next)])}>Focus {SITE[targets[all.indexOf(next)]].name} ↗</button>):!world.solar.autoLaunch?<a className="next-power" href="#solar-heading">Review mirror controls ↗</a>:needsMercuryTract?<button className="next-power" onClick={onTract}>Plan Mercury supply ↗</button>:<button className="next-power" onClick={onOutlook}>Review network outlook ↗</button>}
+      {next?(guide?.action?<button className="next-power" onClick={guide.action.run}>{guide.action.label} ↗</button>:guide?.href?<a className="next-power" href={guide.href}>{guide.label} ↗</a>:chapter===2?<a className="next-power" href="#solar-heading">Mercury operations ↗</a>:chapter===5?<a className="next-power" href="#development-operations">Plan industrial expansion ↗</a>:chapter===4?<a className="next-power" href="#belt-operations">Open belt operations ↗</a>:chapter===3?<a className="next-power" href="#swarm-power">{world.solar.powerLink?'View power loop ↗':'Connect the power loop ↗'}</a>:<button onClick={onMilestones}>Review milestones ↗</button>):!world.solar.autoLaunch?<a className="next-power" href="#solar-heading">Review mirror controls ↗</a>:needsMercuryTract?<button className="next-power" onClick={onTract}>Plan Mercury supply ↗</button>:<button className="next-power" onClick={onOutlook}>Review network outlook ↗</button>}
       {!next&&<a className="text-button" href="#contracts">Freight contracts ↗</a>}
       <button className="text-button" onClick={onMilestones}>{done} / {all.length} milestones</button>
     </div>

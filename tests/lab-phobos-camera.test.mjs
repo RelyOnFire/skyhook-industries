@@ -44,7 +44,7 @@ test('the Phobos example captures at the outward terminal and releases from the 
   const approach=phobosExample(0),secured=phobosExample(9),profile=phobosExample(11),loaded=phobosExample(15);
   assert.deepEqual([approach.station,approach.transfer.direction,approach.transfer.progress],['terminal','arrival',0]);
   assert.match(secured.label,/Cargo secured/);
-  assert.equal(profile.station,'anchor');assert.equal(profile.transfer,null);
+  assert.equal(profile.station,'orbit');assert.equal(profile.transfer,null);
   assert.equal(loaded.station,'marsward');assert.equal(loaded.transfer.direction,'departure');
   const end=phobosExample(PHOBOS_EXAMPLE_DURATION);
   assert.match(end.label,/Payload released/);
@@ -68,4 +68,15 @@ test('both terminal housings fit the home profile, with clearance to spare',()=>
       assert.ok(arm.height>0 && Math.min(x,y,w-x,h-y)>arm.width/2);
     }
   }
+});
+
+test('the time-lapse completes a prograde orbit with terminals on the Mars radial',async()=>{
+  const {orbitGeometry,orbitSpeed}=await import('../.lab-test/campaign/system-view/phobos-orbit.js');
+  const {PERIOD}=await import('../.lab-test/simulation/phobos.js');
+  const a=orbitGeometry(0),b=orbitGeometry(PERIOD/4/orbitSpeed),c=orbitGeometry(PERIOD/orbitSpeed);
+  assert.ok(Math.abs(a.x+b.y)<1e-10 && Math.abs(a.y-b.x)<1e-10);
+  assert.ok(Math.hypot(a.x-c.x,a.y-c.y)<1e-10);
+  assert.ok(a.upper>1&&a.lower<1&&a.lower>a.radius);
+  assert.ok(Math.abs((a.lower-a.radius)*PHOBOS.separation-MARS.cutoff)<1e-6);
+  assert.ok(c.rotation<0 && c.rotation>-Math.PI);
 });

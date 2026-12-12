@@ -45,7 +45,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   const [motionOverride,setMotionOverride]=useState<boolean|null>(null);
   const [rotorTimeScale,setRotorTimeScale]=useState(DEFAULT_ROTOR_TIME_SCALE);
   const [pickerOpen,setPickerOpen]=useState(false),[previewEnded,setPreviewEnded]=useState(false);
-  const [phobosLens,setPhobosLens]=useState<PhobosLens>(world?'anchor':'handling');
+  const [phobosLens,setPhobosLens]=useState<PhobosLens>(world?'orbit':'handling');
   const [overview,setOverview]=useState(true);
   const [exampleLens,setExampleLens]=useState<'handling'|'exterior'>('handling');
   const [examplePhase,setExamplePhase]=useState('Payload approach');
@@ -102,7 +102,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   function changePhobosLens(value:PhobosLens){
     if(feed.settled)feed.returnToMount();
     setPhobosLens(value);setPreviewEnded(false);
-    if(example){camera.current?.restartPreview();setMotionOverride(value==='handling'||value==='marsward');}
+    if(example){camera.current?.restartPreview();setMotionOverride(value==='handling'||value==='marsward'||value==='orbit');}
   }
   function toggleCamera(){
     if(previewEnded){camera.current?.restartPreview();setPreviewEnded(false);setMotionOverride(true);}
@@ -169,7 +169,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
   }
 
   return <dialog open ref={panel} role={expanded?'dialog':'region'} aria-label={expanded?'Expanded orbital camera':'Onboard camera controls'}
-    className={'orbital-panel'+(expanded?' orbital-expanded':'')} onCancel={e=>{e.preventDefault();if(expanded)toggleExpanded();}}>
+    className={'orbital-panel'+(expanded?' orbital-expanded':'')+(mount==='phobos'&&commissioned&&phobosLens==='orbit'&&!active?' orbit-layout':'')} onCancel={e=>{e.preventDefault();if(expanded)toggleExpanded();}}>
     <div className="orbital-screen">
       <div className="orbital-host" ref={host} role="img" aria-label={name+' orbital camera'} tabIndex={0}
         aria-description="Drag or use the arrow keys to aim the camera. Use plus and minus to zoom."
@@ -186,7 +186,7 @@ export default function OrbitalView({world,site,sites,playing,rate,events,traffi
         <small>{fmt(armKm)} km per arm</small>
       </div>}
       {mount==='phobos'&&commissioned&&(!active||active.flight.mode==='tether')&&
-        <div className="phobos-orientation">{active?'Outward terminal':phobosLens==='anchor'?<><span>↗ Outward arm · 3,000 km</span><span>↙ Toward Mars · {fmt(Math.round(lowerReachKm))} km</span></>:null}</div>}
+        <div className="phobos-orientation">{active?'Outward terminal':phobosLens==='orbit'?<><span>Mars orbit · 1,200×</span><span>Phobos enlarged</span></>:phobosLens==='anchor'?<><span>↗ Outward arm · 3,000 km</span><span>↙ Toward Mars · {fmt(Math.round(lowerReachKm))} km</span></>:null}</div>}
       {(failed)&&<div className="system-error">Camera unavailable. <button onClick={onSystem}>Open 3D system</button></div>}
     </div>
     <div className="orbital-deck">

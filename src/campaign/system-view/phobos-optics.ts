@@ -1,8 +1,9 @@
+import {orbitGeometry,polarPlates} from './phobos-orbit.js';
 import {MARS,PHOBOS,PHOBOS_DEFAULT} from '../../simulation/phobos.js';
 import {transferPhase,type TransferView} from './orbital-transfer-pose.js';
 import {createMarswardGround,MARSWARD_GATE_HEIGHT} from './phobos-ground.js';
 
-export type PhobosStation='anchor'|'terminal'|'marsward';
+export type PhobosStation='orbit'|'anchor'|'terminal'|'marsward';
 export type PhobosLens=PhobosStation|'handling';
 export type PhobosView='survey'|PhobosStation;
 export const MARSWARD_CLEARANCE_KM=MARS.cutoff/1000;
@@ -30,7 +31,7 @@ export function phobosExample(seconds:number){
     transfer={mode:'tether',direction:'arrival',kind:'equipment',progress:Math.min(1,time/8.4)};
     label='Outward terminal · '+transferPhase(transfer);
   }else if(time<15){
-    station='anchor';label='Anchor profile · Mars-facing and outward arms';
+    station='orbit';label='Phobos orbit · 1,200×';
   }else{
     station='marsward';
     transfer={mode:'tether',direction:'departure',kind:'equipment',progress:.54+.46*Math.min(1,(time-15)/10)};
@@ -139,7 +140,10 @@ export function createPhobosOptics(changed:(surfaceReady:boolean)=>void){
   const photo=new Image(),mars=new Image(),transit=new Image(),still=new Image();
   let active=true,photoReady=false,mapped=false,marsRequested=false,terminalRequested=false;
   let arm:HTMLCanvasElement|undefined,ground:ReturnType<typeof createMarswardGround>|undefined;
-  const images=[photo,mars,transit,still];
+  const map=new Image();
+  let plates:ReturnType<typeof polarPlates>|undefined;
+  map.onload=()=>{if(active){plates=polarPlates(map);repaint();}};
+  const images=[photo,mars,transit,still,map];
   for(const image of images)image.decoding='async';
   const repaint=()=>{if(active)changed(photoReady||!!mars.naturalWidth||!!still.naturalWidth);};
   mars.onload=transit.onload=still.onload=repaint;
@@ -156,7 +160,27 @@ export function createPhobosOptics(changed:(surfaceReady:boolean)=>void){
       if(image.complete&&image.naturalWidth)layers.push(disc(image,x,y,diameter));
     };
     if(view!=='survey'&&!marsRequested){marsRequested=true;mars.src='/planets/mars.webp';}
-    if(view==='marsward'){
+    if(view==='orbit'){
+      if(!map.src)map.src='/textures/mars.webp';
+      const o=orbitGeometry(seconds),scale=Math.min(frame.width,frame.height)*.345*frame.zoom;
+      const cx=frame.width/2+frame.aimX,cy=frame.height/2+frame.aimY;
+      const diameter=2*scale*o.radius;
+      if(plates){
+        layers.push({...disc(plates.globe,cx,cy,diameter),angle:o.rotation});
+        layers.push(disc(plates.overlay,cx,cy,scale*1280/600));
+      }else add(mars,cx,cy,diameter);
+      if(photoReady){
+        const size=.32*scale;
+        layers.push({...disc(photo,cx+scale*o.x,cy+scale*o.y,size),angle:o.angle+Math.PI/2-outwardAngle});
+        arm??=armImage();
+        for(const outer of [true,false]){
+          const root=1+(outer?1:-1)*.32*(mapped?.379:outer?.445:.451);
+          const tip=outer?o.upper:o.lower,mid=scale*(root+tip)/2;
+          layers.push({image:arm,x:cx+o.x*mid,y:cy+o.y*mid,width:.085*scale,
+            height:Math.abs(tip-root)*scale,angle:o.angle+(outer?1:-1)*Math.PI/2});
+        }
+      }
+    }else if(view==='marsward'){
       if(!ground){
         still.src='/expeditions/orbit/marsward-still.webp';
         ground=createMarswardGround(ready=>{if(ready)changed(true);else repaint();});

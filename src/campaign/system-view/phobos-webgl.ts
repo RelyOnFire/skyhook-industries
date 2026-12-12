@@ -10,7 +10,7 @@ export function createPhobosCameraPlate(invalidate:(ready:boolean)=>void){
   const geometry=new T.PlaneGeometry(1,1);
   const atlas=new Map<HTMLImageElement|HTMLCanvasElement,T.Texture>();
   const revisions=new WeakMap<CanvasImageSource,number>();
-  const layers=Array.from({length:4},(_,i)=>{
+  const layers=Array.from({length:5},(_,i)=>{
     const material=new T.MeshBasicMaterial({toneMapped:false,transparent:true,depthTest:false,depthWrite:false});
     const mesh=new T.Mesh(geometry,material);
     mesh.renderOrder=i;scene.add(mesh);return mesh;
