@@ -1,5 +1,5 @@
 export const PUBLIC_ORIGIN = 'https://skyhook-industries.com';
-export const PREVIEW_ORIGIN = 'https://dribbble-visual-redesign-skyhook-industries.imattoo.workers.dev';
+export const PREVIEW_ORIGIN = 'https://dribbble-visual-redesign-skyhook-industries.hexanitrogen.workers.dev';
 
 // Workers injects WORKERS_CI_BRANCH during its build, not at request time.
 // https://developers.cloudflare.com/workers/ci-cd/builds/configuration/

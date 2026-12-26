@@ -2,7 +2,7 @@
 
 This release prepares the current Skyhook Industries site to replace the original public website. It adds legacy redirects, production search metadata, help with moving saves, and browser checks. It does not change the public domain, merge either stacked pull request, or promote the branch to production.
 
-The review address remains [dribbble-visual-redesign](https://dribbble-visual-redesign-skyhook-industries.imattoo.workers.dev/). Keep it available after launch so existing players can download their saves. The [original introduction film](storyboards/skyhook-introduction.md) is now a 95-second film with the selected George narration and the Earth aircraft and lunar mass-driver scenes. Review it through the homepage's deliberate-play player; captions and a full transcript are included. Film review is independent of the website cutover.
+The review address remains [dribbble-visual-redesign](https://dribbble-visual-redesign-skyhook-industries.hexanitrogen.workers.dev/). Keep it available after launch so existing players can download their saves. The [original introduction film](storyboards/skyhook-introduction.md) is now a 95-second film with the selected George narration and the Earth aircraft and lunar mass-driver scenes. Review it through the homepage's deliberate-play player; captions and a full transcript are included. Film review is independent of the website cutover.
 
 ## Legacy links
 
@@ -52,7 +52,7 @@ The checks inspect every built page, compare sitemap entries with indexable rout
 
 ## Moving saves
 
-[Help and saves](https://dribbble-visual-redesign-skyhook-industries.imattoo.workers.dev/help/) gives visitors exact controls for backing up each network and each experiment. Link to it from both the company and Lab footers. Feedback goes through the existing public contact address at `/contact/#feedback`.
+[Help and saves](https://dribbble-visual-redesign-skyhook-industries.hexanitrogen.workers.dev/help/) gives visitors exact controls for backing up each network and each experiment. Link to it from both the company and Lab footers. Feedback goes through the existing public contact address at `/contact/#feedback`.
 
 Saves do not cross site origins automatically. Export each campaign at the address where it was played, then import the files on the destination site. Imports create separate campaign slots and retain existing worlds. Campaign backups include the current state and commissioned Earth design, but do not carry checkpoint history.
 
