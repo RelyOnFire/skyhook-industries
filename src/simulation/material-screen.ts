@@ -19,7 +19,7 @@ export function rotor(mu:number,r:number,L:number,v:number) {
     const mid=(lo+hi)/2;
     if(size(mid).mass>300)lo=mid;else hi=mid;
   }
-  return {threshold:hi,size,head,tipSpeed:v};
+  return {threshold:hi,size,head,tipSpeed:v,relativeArea:(x:number,S:number)=>Math.exp((head-potential(x))/S)};
 }
 const mu=EARTH_ENV.mu/1e9,R=EARTH_ENV.radius/1000,n=EARTH_ENV.rotationRate;
 export const reference=rotor(mu,R+2100,2000,Math.sqrt(mu/(R+2100))-4.1);

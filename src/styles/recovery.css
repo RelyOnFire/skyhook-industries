@@ -1,0 +1,45 @@
+.recovery header{grid-template-columns:1.75fr 1fr}
+.recovery header svg{max-height:180px}
+.recovery .tr-switch,.recovery .tr-toolbar>div{align-items:center}
+.recovery .tr-toolbar a{margin-left:8px}
+.rc-status h2{margin:21px 0 10px}
+.rc-status p{max-width:90ch}
+.rc-status .rc-stop{color:#ffc49c}
+.rc-status .rc-ok,.rc-read b{color:#8ce5d8}
+.rc-pair{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+.rc-chart select{max-width:100%;font:inherit;background:#0d141a;color:#d4e4e6;padding:8px 11px;border:1px solid #475967;border-radius:6px}
+.rc-read,.rc-scrub .tr-top{display:flex;align-items:center;justify-content:space-between;font:14px/1.5 var(--mono);flex-wrap:wrap;gap:6px;color:#bfd0d8;margin:16px 0}
+.rc-read b{font-size:18px}
+.rc-drawing{position:relative;margin:28px 8px 18px 78px;height:228px;cursor:crosshair}
+.rc-drawing svg,.rc-tick,.rc-mark{position:absolute}
+.rc-drawing svg{inset:0;width:100%;height:100%;overflow:visible}
+.rc-tick{right:100%;width:100%;text-align:right;padding-right:10px;transform:translateY(-50%);white-space:nowrap;pointer-events:none;color:#b8cbd2;font:12px var(--mono)}
+.rc-tick:after{content:'';position:absolute;left:100%;width:100%;border-top:1px solid #344550;top:50%}
+.rc-mark{height:100%;border-left:2px solid #efb27b}
+.rc-mark.rc-pass{border-left:1px dashed #afbfe9}
+.rc-scrub{margin:0 0 0 70px}
+.rc-scrub input{display:block;width:100%;margin:0;height:26px;accent-color:#96e1d7}
+.rc-scrub .tr-top{margin:0;font-size:12px}
+.rc-record{margin-top:16px}
+.rc-table{max-height:360px;overflow:auto;scrollbar-color:#506872 #0e171c}
+.rc-table table{font-variant-numeric:tabular-nums;white-space:nowrap;width:100%;font-size:15px;text-align:right;border-spacing:0}
+.rc-table :is(td,th){border-bottom:1px solid #31414a;padding:9px 10px}
+.rc-table th{font-weight:500;color:#a6dad7;background:#111b20}
+.rc-table thead th{position:sticky;top:0;z-index:1}
+.rc-table tr th:first-child{position:sticky;left:0;text-align:left}
+.rc-table thead th:first-child{z-index:2}
+.recovery .tr-ledger-grid{gap:12px}
+.recovery .tr-field{margin:12px 0}
+.recovery button[type=submit]{background:#f5b27f;color:#172125;font-weight:600}
+@media(max-width:950px){
+  .rc-pair{grid-template-columns:1fr}
+  .rc-drawing{height:185px}
+}
+@media(max-width:860px){.recovery header{grid-template-columns:1fr}}
+@media(max-width:540px){
+  .rc-scrub{margin-left:0}
+  .rc-drawing{margin-left:65px}
+  .rc-tick{font-size:11px}
+  .rc-table table{font-size:14px}
+  .recovery .tr-toolbar>div{gap:6px}
+}

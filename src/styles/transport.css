@@ -19,7 +19,7 @@
 .tr-caption,.tr-toolbar,.tr-top,.tr-ledger h3,.transport dl div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .tr-caption{border-top:1px solid var(--edge);padding-top:13px;color:#bfccd1;font-size:15px}
 .tr-toolbar{margin:14px 0}
-.tr-toolbar>div,.tr-switch{display:flex;flex-wrap:wrap;gap:7px}
+.tr-toolbar>div,.tr-switch,.tr-toggle{display:flex;flex-wrap:wrap;gap:7px}
 .transport button,.tr-entry{border:1px solid #35444d;border-radius:6px;color:#d9e3ea;font:inherit;background:#10181d}
 .transport button{padding:10px 15px;cursor:pointer;font-size:15px}
 .transport button[aria-pressed=true]{border-color:var(--route,#7bcfc3);background:#16292c;color:var(--route,#98ede0)}
@@ -144,3 +144,5 @@
   .tr-field .tr-entry input{width:74px}
   .tr-field .tr-entry span{min-width:32px}
 }
+.tr-mode{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:14px 0;padding:14px;border:1px solid #394852;border-radius:8px;background:#10171d}
+.tr-mode p{flex:1 1 360px;margin:0;font-size:15px}

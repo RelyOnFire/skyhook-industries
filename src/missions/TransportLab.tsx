@@ -11,8 +11,8 @@ const groups: [string,Key[],string][] = [
     'The propellant module burns part of its load to circularize before storage losses. Include tank and engine costs here.'],
   ['Mars delivery',['directShare','directCost','networkShare','networkCost','receiverCost','catches'],
     'Fractions give useful cargo as a share of gross pickup mass. The balance pays the mass cost of cruise, capture and landing hardware. Prices are per module, plus one build cost per Phobos station.'],
-  ['Power & cadence',['window','availability','power','plant','efficiency','energy'],
-    'Set net continuous power after eclipse and storage losses. Availability applies at both ends. Include momentum management at Phobos in its station budget.'],
+  ['Power & cadence',['window','availability','power','force','couple','plant','efficiency','energy'],
+    'Set net continuous power after eclipse and storage losses. Thrust and total tip pair force apply only with recovery required. Include actuators in assembly cost. Availability applies at both ends. Include momentum management at Phobos in its station budget.'],
   ['Construction & life',['installed','build','life','interest','upkeep'],
     'Price rotor mass separately from assembly and power. Life, financing and maintenance apply to every depot, rotor and receiver.']
 ];
@@ -119,8 +119,8 @@ function Ledger({study,bill,a}:{study:Study;bill:Bill;a:Scenario}) {
         {pickups ? <><dl>
           <div><dt>Energy transferred / lift</dt><dd>{fmt(plan.work,2)} MWh</dd></div>
           <div><dt>Electricity / lift</dt><dd>{fmt(plan.mwh,2)} MWh</dd></div>
-          <div><dt>Recharge time</dt><dd>{fmt(plan.recharge,2)} h</dd></div>
-          <div><dt>Pickup interval</dt><dd>{fmt(plan.spacing,2)} h</dd></div>
+          <div><dt>{plan.test?'Mean full-power equivalent':'Recharge time'}</dt><dd>{fmt(plan.recharge,2)} h</dd></div>
+          <div><dt>{plan.test?'Longest cycle':'Pickup interval'}</dt><dd>{fmt(plan.spacing,2)} h</dd></div>
           <div><dt>Slots per rotor</dt><dd>{fmt(plan.capacity)}</dd></div>
           <div><dt>Slots used</dt><dd>{fmt(100*pickups/(plan.capacity*earthUnits),1)}%</dd></div>
         </dl><p>{fmt(pickups/plan.days,2)} launches per day across all rotors over {fmt(plan.days,1)} days.
@@ -138,10 +138,10 @@ function Ledger({study,bill,a}:{study:Study;bill:Bill;a:Scenario}) {
 function download(a:Scenario,study:Study) {
   const base=study.plans[0].quote(a.demand)!;
   const rows=[
-    ['Earth to Mars v1','Annual demand t','Useful cargo per campaign t','USD/kg','Campaign USD M','Launches','Ships','Tankers','Pickups','Rotors','Receivers','Build USD M','Ship and launch USD M','Modules USD M','Electricity USD M','Capital plus upkeep USD M','Tanker parity USD M per flight','Screen'],
+    ['Earth to Mars v2','Annual demand t','Useful cargo per campaign t','USD/kg','Campaign USD M','Launches','Ships','Tankers','Pickups','Rotors','Receivers','Build USD M','Ship and launch USD M','Modules USD M','Electricity USD M','Capital plus upkeep USD M','Tanker parity USD M per flight','Screen'],
     ...study.plans.map(p=>{
       const b=p.quote(a.demand);
-      return b?[names[p.id],a.demand,b.tonnes,b.kg,b.total,b.launches,b.ships,b.tankers,b.pickups,b.earthUnits,b.receivers,b.build,b.transport,b.hardware,b.electricity,b.infrastructure,p.id==='ship'?'':tankerParity(a,base,b),'Conditional']:
+      return b?[names[p.id],a.demand,b.tonnes,b.kg,b.total,b.launches,b.ships,b.tankers,b.pickups,b.earthUnits,b.receivers,b.build,b.transport,b.hardware,b.electricity,b.infrastructure,p.id==='ship'?'':tankerParity(a,base,b),a.checked?'Recovery required':'Prescribed motion']:
         [names[p.id],a.demand,...Array(15).fill(''),p.error];
     }),[],['Inputs','Unit','Value'],...keys.map(k=>[fields[k][3],fields[k][4],a[k]])
   ];
@@ -175,6 +175,8 @@ export default function TransportLab(){
   const largest=Math.max(...available.map(b=>b.kg));
   const selected=available.find(b=>b.id===picked)??best;
   const base=bills[0]!;
+  const inspect='/research/orbital-recovery/?'+query(a)+'&target='+(selected.id==='depot'?'depot':'direct');
+  const referenceSwing=a.load===15 && a.strength===6 && a.pickup===4.1 && (a.altitude===100 || a.altitude===150);
   async function share(){
     const url=new URL(location.href);
     url.search=query(a);url.hash='';
@@ -184,8 +186,18 @@ export default function TransportLab(){
   return <>
     <div className="tr-toolbar">
       <div>{Object.entries(presets).map(([name,value])=>
-        <button key={name} aria-pressed={preset===name} onClick={()=>{choose(name);set(value);pick(null);say('');}}>{name}</button>)}</div>
+        <button key={name} aria-pressed={preset===name} onClick={()=>{choose(name);set({...value,checked:name==='Powered trial'?1:a.checked});pick(null);say('');}}>{name}</button>)}</div>
       <div><button onClick={share}>Copy link</button><button onClick={()=>download(a,study)}>Export CSV ↓</button></div>
+    </div>
+    <div className="tr-mode">
+      <div className="tr-toggle">
+        <button aria-pressed={!a.checked} onClick={()=>edit('checked',0)}>Prescribed motion</button>
+        <button aria-pressed={!!a.checked} onClick={()=>edit('checked',1)}>Require recovery</button>
+      </div>
+      <p>{a.checked?'Only tether routes with three consecutive simulated recoveries are priced.':
+        referenceSwing?'Cost estimates only. This rotor reverses before release in the unpowered swing test.':
+          'Cost estimates only. This mode assumes the tether completes its swing and can be recharged.'}
+        {' '}<a href={inspect}>Inspect the recovery trial →</a></p>
     </div>
     {notice && <p role="status" className="tr-notice">{notice}</p>}
     <div className="tr-main">
@@ -245,6 +257,18 @@ export default function TransportLab(){
     </section>
     <section id="physics">
       <h2>Does the hardware pass the screen?</h2>
+      {a.checked ? <div className="tr-ledger-grid">
+        <div className="tr-panel"><h3>Earth rotor</h3>
+          <strong>{fmt(f.mass,1)} t</strong><p>{fmt(a.limit)} t dry mass ceiling. Power and actuator masses remain open.</p>
+          <a href="/research/materials/">Check the material →</a></div>
+        {plans.slice(1,3).map(p=><div key={p.id} className="tr-panel"><h3>{p.id==='direct'?'Mars transfer':'Orbital depot'}</h3>
+          <strong>{p.error||'Three recoveries'}</strong>
+          {!p.error&&<p>{fmt(p.spacing*60,2)} min longest cycle · {fmt(p.mwh,2)} MWh mean bus energy.
+            {p.id==='depot'&&' '+fmt(p.test!.fuel,2)+' t minimum propellant before storage loss.'}</p>}
+          <p><a href={'/research/orbital-recovery/?'+query(a)+'&target='+p.id}>Inspect cycles →</a></p>
+        </div>)}
+      </div> : <>
+      <p>The numbers below assume an imposed circular orbit and spin. <a href={inspect}>Simulate the swing and recovery →</a></p>
       <div className="tr-ledger-grid">
         <div className="tr-panel"><h3>Earth rotor</h3>
         <strong>{fmt(f.mass,1)} t</strong><p>{fmt(a.limit)} t ceiling · {fmt(f.taper,2)}× taper. The 4,000 km rotor picks up {fmt(a.load,2)} t at {fmt(a.altitude,1)} km. {f.period?'Alternating tips reach nadir every '+fmt(f.period*60,1)+' minutes.':'No forward swing.'}</p>
@@ -257,6 +281,7 @@ export default function TransportLab(){
         <strong>{fmt(f.upperSpeed,2)} km/s</strong><p>Unloaded upper tip. Departure needs {fmt(f.requiredSpeed,2)} km/s at that altitude. {f.directError||'The energy check passes. Release direction and timing remain open.'}</p>
         <a href="/lab/phobos/">Study Phobos →</a></div>
       </div>
+      </>}
       <p className="tr-caution"><strong>Phobos remains speculative.</strong> Matching a tangential, prograde Mars arrival by speed alone would require an outward arm of about {fmt(outerArm)} km from the surface of Phobos. The network price assumes a station capable of handling each {fmt(a.load,2)} t module. The anchored tether, momentum control and surface descent still need independent designs.</p>
     </section>
   </>;

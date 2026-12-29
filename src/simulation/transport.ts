@@ -1,5 +1,6 @@
-// Cost screen, revision 1. Distances in km, speeds km/s, mass t, prices USD millions.
+// Cost screen, revision 2. Distances in km, speeds km/s, mass t, prices USD millions.
 // Prices and operating margins are editable scenarios, not measurements.
+import { campaign } from './recovery.js';
 import { EARTH_ENV } from './environment.js';
 import { rotor, deratedPbo } from './material-screen.js';
 import { MARS, PHOBOS, RATE } from './phobos.js';
@@ -39,6 +40,9 @@ export const fields = {
   installed: [4500, 0, 100000, 'Delivered rotor hardware', '$/kg'],
   build: [500, 0, 100000, 'Assembly per rotor', '$M'],
   power: [100, 0, 10000, 'Net power per rotor', 'MW'],
+  checked: [0, 0, 1, 'Require three recoveries', '0/1'],
+  force: [20, 0, 5000, 'Net thrust limit', 'kN'],
+  couple: [10, 0, 5000, 'Tip pair force budget', 'kN'],
   plant: [1000, 0, 100000, 'Power system build', '$/kW'],
   efficiency: [70, 1, 100, 'Reboost efficiency', '%'],
   energy: [0.2, 0, 100, 'Marginal electricity', '$/kWh'],
@@ -50,8 +54,10 @@ export type Key = keyof typeof fields;
 export type Scenario = Record<Key, number>;
 export const keys = Object.keys(fields) as Key[];
 export const initial = Object.fromEntries(keys.map(k=>[k,fields[k][0]])) as Scenario;
+export const poweredTrial:Scenario={...initial,checked:1,altitude:300,strength:12,pickup:2.3,power:500,force:125,couple:62.5,load:5};
 export const presets: Record<string,Scenario> = {
   'Reference': initial,
+  'Powered trial': poweredTrial,
   'Cheap rockets': {...initial, shipCost:30, tankerCost:3, tankerLoad:150},
   '1,000 ships': {...initial, demand:46153},
   'Derated Zylon': {...initial, strength:deratedPbo}
@@ -59,7 +65,7 @@ export const presets: Record<string,Scenario> = {
 
 export function valid(k:Key, value:number) {
   return Number.isFinite(value) && value>=fields[k][1] && value<=fields[k][2] &&
-    (k!=='demand' || Number.isInteger(value));
+    ((k!=='demand' && k!=='checked') || Number.isInteger(value));
 }
 export function readScenario(search:string):Scenario | null {
   const params = new URLSearchParams(search);
@@ -140,21 +146,25 @@ export function prepare(a:Scenario) {
   const capital=a.build + (f.mass*a.installed + a.power*a.plant)/1000;
   const uptime=a.availability/100;
   const receiverSlots=slots(a.catches*a.window*uptime);
+  const run=a.checked && f.mass<=a.limit ? {
+    direct:campaign(a,'direct',departure),depot:campaign(a,'depot',departure)
+  } : null;
   function plan(id:Route) {
     const assists=id==='depot', usesShip=assists || id==='ship', hasRotor=id!=='ship';
     const days=usesShip ? years*365.25 : a.window;
     const net=usesShip ? a.shipLoad : a.load*(id==='direct'?a.directShare:a.networkShare)/100;
-    const work=hasRotor ? (assists?f.depotWork:f.directWork)*a.load/3.6 : 0;
-    const mwh=work/(a.efficiency/100);
+    const test=hasRotor && run ? (assists?run.depot:run.direct) : null;
+    const work=test?.work ?? (hasRotor ? (assists?f.depotWork:f.directWork)*a.load/3.6 : 0);
+    const mwh=test?.electrical ?? work/(a.efficiency/100);
     const recharge=a.power?mwh/a.power:0;
     // A recharge taking just over one interval forces a skipped opportunity.
-    const spacing=hasRotor && f.period ? f.period*Math.max(1,whole(recharge/f.period)) : 0;
+    const spacing=test?.spacing ?? (hasRotor && f.period ? f.period*Math.max(1,whole(recharge/f.period)) : 0);
     const capacity=spacing?slots(24*days*uptime/spacing):0;
-    const error=!hasRotor?'':(assists?f.depotError:f.directError) ||
+    const error=!hasRotor?'':(test?.error ?? (assists?f.depotError:f.directError)) ||
       (!capacity?'No full cycle fits in the operating period.':
         id==='network' && !receiverSlots?'No arrival slot fits at Phobos.':'');
     const modulePrice=assists?a.tankCost:id==='direct'?a.directCost:a.networkCost;
-    const loadsPerShip=a.topUp/((1-a.loss/100)*(assists && !error ? f.propellant : a.tankerLoad));
+    const loadsPerShip=a.topUp/((1-a.loss/100)*(assists && !error ? (test?.fuel ?? f.propellant) : a.tankerLoad));
     function quote(demand:number) {
       if (error) return null;
       const tonnes=demand*years;
@@ -175,7 +185,7 @@ export function prepare(a:Scenario) {
       return {id, tonnes,loads,ships,tankers,pickups,launches,earthUnits,receivers,build,
         infrastructure,transport,hardware,electricity,total,kg:total*1000/tonnes};
     }
-    return {id,error,days,net,work,mwh,recharge,spacing,capacity,quote};
+    return {id,error,days,net,work,mwh,recharge,spacing,capacity,quote,test};
   }
   return {f,capital,receiverSlots,plans:routes.map(plan)};
 }
