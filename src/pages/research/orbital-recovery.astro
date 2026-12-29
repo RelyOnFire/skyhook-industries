@@ -1,0 +1,69 @@
+---
+import ProductionLayout from '../../layouts/ProductionLayout.astro';
+import RecoveryLab from '../../missions/RecoveryLab';
+import '../../styles/transport.css';
+import '../../styles/recovery.css';
+---
+<ProductionLayout title="Orbital Recovery Lab — Skyhook Industries" description="Test whether a rotating 4,000 km Earth tether can release cargo, restore orbit and spin and return for three consecutive pickups.">
+  <article class="transport recovery">
+    <header>
+      <div>
+        <div class="tr-kicker"><a href="/research/">Research</a> / Calculated model · R1</div>
+        <h1>Orbital Recovery Lab</h1>
+        <p>Can a skyhook make the next pickup? Follow the loaded swing, release and reboost of a 4,000 km Earth tether.</p>
+      </div>
+      <svg viewBox="0 0 400 160" aria-hidden="true">
+        <defs><clipPath id="arc"><rect width="400" height="160" rx="8"/></clipPath></defs>
+        <g clip-path="url(#arc)">
+          <image href="/planets/earth.webp" x="-60" y="122" width="520" height="520"/>
+          <g fill="none" stroke="#688592"><circle cx="200" cy="366" r="300" stroke-dasharray="4 6"/>
+            <circle cx="200" cy="66" r="50"/><path d="M200 6V126" stroke-dasharray="2 4"/></g>
+          <g transform="rotate(32 200 66)" stroke="#82e3d8">
+            <path d="M200 16V116" stroke-width="2"/><circle cx="200" cy="16" r="3" fill="#82e3d8"/>
+            <circle cx="200" cy="66" r="6" fill="#10171c"/><rect x="195" y="111" width="10" height="10" fill="#ffb57d" stroke="#ffb57d"/>
+          </g>
+          <path d="M214 66H312l-7 -4m7 4-7 4" stroke="#e2ecef" fill="none"/>
+          <text x="260" y="56" fill="#b5c5ce" font-family="monospace" font-size="11">ORBIT</text>
+          <text x="77" y="115" fill="#ffb57d" font-family="monospace" font-size="11">CARGO</text>
+          <path d="M117 111h46" stroke="#ffb57d"/>
+        </g>
+      </svg>
+    </header>
+    <div class="tr-caption"><span>Ideal matched capture · planar rigid body · vacuum</span><a href="#method">Equations, limits &amp; sources ↓</a></div>
+    <noscript>These are the reference results. Enable JavaScript to run other trials.</noscript>
+    <RecoveryLab client:load/>
+    <section id="method">
+      <h2>When does a cycle count?</h2>
+      <p>All three flights must reach the requested release, stay at or above 120 km and regain the design orbit and spin at a tip pass. This screens one control strategy. Passing it does not demonstrate a working tether.</p>
+      <details class="tr-panel" open>
+        <summary>1 · Can the loaded arm swing far enough?</summary>
+        <p>Start with the <a href="/reference-architecture/">reference design</a> on an initially circular hub orbit. The groundward tip matches the payload velocity exactly. Its inertial speed is the hub speed minus the spin contribution. Attachment changes the centre of mass and inertia. No impulse is added. A swing angle of 0° points down and 180° points away from Earth.</p>
+        <p>Each arm has 24 mass samples weighted by the <a href="/research/materials/">v0.4 taper</a> and normalized to its 512-cell mass estimate. Each tip has 5 t of hardware and the hub has 30 t. At every step, add the force <code>−μ mᵢ rᵢ / |rᵢ|³</code> on each mass and its torque about the moving centroid. The differences in gravity can turn the arm back toward Earth even as it continues spinning in inertial space.</p>
+        <p>The loaded swing is unpowered. Stop at the first reversal relative to local vertical, a missed outward swing, or surface contact. A separate empty run uses the identical structure without cargo. Below the <a href="/lab/method/">Flight Studio</a> cutoff the trajectory is a vacuum diagnostic only. The 100 km case starts below that line.</p>
+      </details>
+      <details class="tr-panel">
+        <summary>2 · Where does the payload go?</summary>
+        <p>Mars departure releases at the first outward crossing of <code>v²/2 − μ/r = v∞²/2</code> using the ideal transfer energy from the <a href="/research/transport-economics/#method">Economics Lab</a>. The depot case targets a bound orbit with 400 km perigee and charges the module a retrograde braking burn there. Neither solves phasing or launch-site access.</p>
+        <p>The cargo departs with its actual tip velocity. Removing it changes the reference point back to the dry centroid. The two-body perigee is an instantaneous diagnostic for that centroid. Clearance measures the closest point on the entire straight line at sampled times. A high centroid perigee alone cannot protect a 2,000 km arm.</p>
+      </details>
+      <details class="tr-panel">
+        <summary>3 · Can external forces restore the orbit and spin?</summary>
+        <p>After release an ideal force at the centroid targets the design radius and speed. A separate pair of opposing tip forces controls inertial spin. The torque limit equals the sum of their magnitudes times the 2,000 km arm. These ideal actuators require an external momentum source or sink. Internal motors alone cannot restore the lost orbital angular momentum.</p>
+        <p>The controller requests radial acceleration to damp displacement and radial speed on a 500 s time scale. It damps tangential speed error over 350 s and spin error over 220 s, compensating the computed gravity and torque before clipping commands. The controller settings are trial assumptions. The two channels share a bus capped at the selected net power. Demand is <code>[max(0,F·v) + max(0,τω)] / η</code>. Braking dissipates energy with no regeneration credit.</p>
+        <p>The independent E0 check uses <code>|dH/dt| ≤ 2 I L r |B(r)|</code>. In the Studio’s equatorial dipole, the product of radius and field strength falls as the inverse square of radius. Use the maximum at 120 km for every metre of both conductors. Divide the payload’s angular momentum gain by this bound to estimate the shortest possible replacement time. Voltage, current collection, power and alignment can only reduce the available torque under these assumptions.</p>
+        <p>Force, torque and power limits are independent hypotheses. This does not size thrusters, propellant, heat rejection, plasma collection, power hardware or storage. The mass ceiling applies to the dry rotor alone. A real vehicle needs those additional budgets, a structural and fatigue check, flexible dynamics, an atmospheric model and a finite capture tolerance.</p>
+      </details>
+      <details class="tr-panel">
+        <summary>4 · What can the next flight inherit?</summary>
+        <p>At each forward nadir pass of either tip, require the centroid within 15 km of the design radius, radial and tangential speed errors below 8 m/s each and spin error below 0.5%. Require energy and angular momentum each within 1% of the corresponding payload transfer from the design baseline. These are screening tolerances. An incoming vehicle would still need to match the actual tip.</p>
+        <p>Restart only the work meters and relabel the lower arm. The next payload matches the actual state. Each cycle has a 12-hour search limit. The integrator uses fourth-order Runge–Kutta with 8 s steps and subdivides release, reversal and alignment events by bisection. The reported relative balance errors compare final rotor plus released cargo against the loaded start and external work or angular impulse.</p>
+        <p>For three successful cycles the economics comparison uses the longest interval, mean bus energy and lowest depot delivery. It still assumes that this short trial can repeat over a campaign. The current build cost must include any additional actuators you assume.</p>
+      </details>
+      <details class="tr-panel">
+        <summary>Research basis and independent checks</summary>
+        <p>NASA’s <a href="https://ntrs.nasa.gov/citations/20020068839">orbital propagation study</a> explains the need for precise rendezvous prediction. Its <a href="https://ntrs.nasa.gov/citations/20060005548">MXER concept study</a> examines a specific electrodynamic architecture. A separate <a href="https://ntrs.nasa.gov/api/citations/20130000638/downloads/20130000638.pdf#page=46">NASA overview</a> illustrates reboost taking weeks. None validates the force budgets in this trial.</p>
+        <p>For a constrained electrical actuator, use the separate <a href="/lab/">Earth Flight Studio</a> electrodynamic experiment. For a finite stopping distance and closing velocity, use the <a href="/lab/capture/">capture load study</a>.</p>
+      </details>
+    </section>
+  </article>
+</ProductionLayout>
