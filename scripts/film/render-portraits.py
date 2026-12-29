@@ -26,7 +26,7 @@ def material(i):
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.22;bump.inputs['Distance'].default_value=.028
   nt.links.new(noise.outputs['Fac'],bump.inputs['Height']);nt.links.new(bump.outputs['Normal'],p.inputs['Normal'])
  materials[i]=m;return m
-def model(name):
+def model(name,without_fins=False):
  w=data['portraits'][name];objs=[]
  for j,state in w['frames'][0]['updates']:
   if state is None:continue
@@ -36,6 +36,9 @@ def model(name):
   if data['geos'][g]['index']:
    idx=array.array('I');idx.frombytes((base/f'i{g}').read_bytes())
   faces=[tuple(idx[k:k+3]) for k in range(0,len(idx),3)]
+  if without_fins:
+   faces=[face for face in faces if not arr[face[0]*8+6]]
+   if not faces:continue
   mesh=bpy.data.meshes.new(name);mesh.from_pydata(vs,[],faces);mesh.update()
   for face in mesh.polygons:face.use_smooth=True
   mesh.normals_split_custom_set_from_vertices(ns);o=bpy.data.objects.new(name,mesh);scene.collection.objects.link(o)
@@ -51,6 +54,11 @@ def render(name,objects,eye,target,width,res,where=out):
  for o in carrier+earth+moon:o.hide_render=o not in objects
  cam.location=eye;aim(cam,target);cam.data.ortho_scale=width;scene.render.resolution_x,scene.render.resolution_y=res
  scene.render.filepath=str(where/(name+'.webp'));bpy.ops.render.render(write_still=True)
+# The airframe behind the canted fins becomes visible as the camera moves.
+airframe=model('carrier',without_fins=True)
+render('carrier-body',airframe,(-44,-168,81),(0,0,1),108,(1400,674),base)
+for o in airframe:o.hide_render=True
+if '--body-only' in sys.argv:sys.exit(0)
 render('carrier',carrier,(-44,-168,81),(0,0,1),108,(1400,674))
 render('rear',carrier,(-140,0,22),(0,0,1),76,(1000,430),base)
 for label,objs in [('earth-cargo',earth),('lunar-cargo',moon)]:

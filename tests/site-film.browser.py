@@ -11,8 +11,10 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 NARRATION = json.loads((ROOT / 'docs/storyboards/skyhook-introduction.timings.json').read_text())
-FILM_URL = '/films/skyhook-introduction.mp4?v=flight-hardware-20261118'
-CAPTIONS_URL = '/films/skyhook-introduction.vtt?v=flight-hardware-20261118'
+MEDIA_VERSION = 'carrier-fins-20261229'
+FILM_URL = f'/films/skyhook-introduction.mp4?v={MEDIA_VERSION}'
+CAPTIONS_URL = f'/films/skyhook-introduction.vtt?v={MEDIA_VERSION}'
+POSTER_URL = f'/films/skyhook-introduction-poster.webp?v={MEDIA_VERSION}'
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -75,6 +77,7 @@ def main():
                 film.scroll_into_view_if_needed()
                 expect(film.locator('[data-film-play]')).to_be_visible()
                 expect(film.locator('video, source, track')).to_have_count(0)
+                expect(film.locator('.film-poster img')).to_have_attribute('src', POSTER_URL)
                 assert not media_requests, 'Film media downloaded before an explicit play request'
                 summary = film.locator('.film-transcript > summary')
                 summary.focus()
@@ -97,6 +100,7 @@ def main():
                 video = film.locator('video')
                 expect(video).to_be_visible()
                 expect(video).to_be_focused()
+                expect(video).to_have_attribute('poster', POSTER_URL)
                 expect(video).to_have_attribute('controls', '')
                 expect(video).to_have_attribute('playsinline', '')
                 assert video.get_attribute('src').startswith('blob:'), 'The native player did not receive a seekable local source'
@@ -140,6 +144,13 @@ def main():
                 # an arbitrary delay alone would conceal a failed native seek.
                 page.wait_for_timeout(200)
                 film.screenshot(path=str(out / 'film-playing-1440.png'))
+                # Save the encoded counterpart of the cover for fin/wing inspection.
+                video.evaluate('v => { v.currentTime=32; }')
+                page.wait_for_function("""() => {
+                    const v=document.querySelector('[data-film-player] video');
+                    return v && !v.seeking && v.readyState>=2 && Math.abs(v.currentTime-32)<.1;
+                }""", polling=100)
+                video.screenshot(path=str(out / 'film-cover-frame.png'))
                 for width, height in [(390, 844), (320, 740)]:
                     page.set_viewport_size({'width': width, 'height': height})
                     assert not page.evaluate('document.documentElement.scrollWidth > innerWidth + 1')

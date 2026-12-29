@@ -100,3 +100,16 @@ Review the proofs, then copy `qa/vehicle-film/introduction.mp4` and `poster.webp
 to their established public filenames and version all player media URLs together.
 The encoder copies the original AAC stream. Caption timestamps, transcript,
 mission clock and chapter boundaries stay tied to the selected narration.
+
+### Carrier stabilizers (December 2026)
+
+For the film, the offline exporter marks the fin triangles and trim in the
+carrier’s unused U channel. Blender also renders a clean airframe finish to
+`qa/vehicle-film/carrier-body.webp`. Only the fins sample the complete portrait.
+This keeps a second outline and service stripe from appearing on the wing as
+the view changes. The interactive aircraft and its textures stay unchanged.
+
+After exporting, use `blender -b -t 6 -P scripts/film/render-portraits.py -- qa/vehicle-film --body-only`
+to rebuild just the offline plate. Check the opening climb and compare the
+poster with the encoded 32-second frame. Each nacelle should carry one fin
+and the near fin should have a single service stripe.

@@ -16,10 +16,22 @@ const timing=JSON.parse(fs.readFileSync('docs/storyboards/skyhook-introduction.t
 const assets={load:(name:string,apply:(t:T.Texture)=>void)=>{const t=new T.Texture();t.name=name;apply(t);},status:()=>{}};
 const earth=earthDepartureWorld(assets),moon=lunarDepartureWorld(assets);
 const parts=new Map<T.BufferGeometry,number>(),finishes=new Map<T.Material,number>(),geos:any[]=[],mats:any[]=[];
-function geom(g:T.BufferGeometry){
+function geom(g:T.BufferGeometry,carrier:boolean){
   if(parts.has(g))return parts.get(g)!;const id=geos.length;parts.set(g,id);
   const p=g.getAttribute('position'),n=g.getAttribute('normal'),uv=g.getAttribute('uv'),data=new Float32Array(p.count*8);
   for(let i=0;i<p.count;i++)data.set([p.getX(i),p.getY(i),p.getZ(i),n?.getX(i)??0,n?.getY(i)??1,n?.getZ(i)??0,uv?.getX(i)??0,uv?.getY(i)??0],i*8);
+  // In the offline carrier mesh only, use the unused U channel as a flat
+  // layer ID. Behind the fins the airframe needs its own unobscured finish.
+  // Workshop meshes are baked triangle lists. Aft of x=-20, only the fins
+  // and their trim extend above the nacelle crown (y=3.5).
+  if(carrier){
+    if(g.index||uv||p.count%3)throw Error('Expected untextured carrier triangle list');
+    for(let i=0;i<p.count;i+=3){
+      const aft=Math.max(p.getX(i),p.getX(i+1),p.getX(i+2)) < -20;
+      const fin=aft&&Math.max(p.getY(i),p.getY(i+1),p.getY(i+2))>3.5;
+      if(fin)for(let k=i;k<i+3;k++)data[k*8+6]=1;
+    }
+  }
   fs.writeFileSync(path.join(out,'g'+id),Buffer.from(data.buffer));if(g.index)fs.writeFileSync(path.join(out,'i'+id),Buffer.from(Uint32Array.from(g.index.array).buffer));
   geos.push({index:!!g.index});return id;
 }
@@ -31,7 +43,7 @@ const pack=(xs:number[])=>xs.map(v=>Math.round(v*1e7)/1e7);
 function recorder(scene:T.Scene,camera:T.OrthographicCamera,portrait=false){
   const nodes:any[]=[];scene.traverse(o=>{if('geometry' in o)nodes.push(o);});
   const objects=nodes.map(o=>{let plate;for(let p=o;p;p=p.parent)if(['carrier','earth-cargo','lunar-cargo'].includes(p.name)&&o.material.isMeshStandardMaterial)plate=p.name;
-    return {g:geom(o.geometry),kind:o.isPoints?'points':o.isLine?'line':'mesh',order:o.renderOrder,plate};});
+    return {g:geom(o.geometry,plate==='carrier'||(portrait&&o.material.isMeshStandardMaterial&&scene.userData.carrier)),kind:o.isPoints?'points':o.isLine?'line':'mesh',order:o.renderOrder,plate};});
   const frames:any[]=[];const last:string[]=[];
   function frame(index:number,scale=1,shift=.0){
     camera.updateMatrixWorld();scene.updateMatrixWorld(true);
@@ -66,6 +78,7 @@ for(let i=0;i<Math.round(timing.duration*24);i++){
 const portraits:any={};
 for(const name of ['carrier','rear','earth-cargo','lunar-cargo']){
   const scene=new T.Scene();const plane=name==='carrier'||name==='rear';
+  scene.userData.carrier=plane;
   const model=plane?createHypersonicAircraft():createFlightCargo(name==='lunar-cargo'?'moon':'earth');
   scene.add(model.group);if('exhaust' in model)model.exhaust.forEach(o=>o.visible=false);
   // Keep the attachment datum at the projected origin in all fallback layers.

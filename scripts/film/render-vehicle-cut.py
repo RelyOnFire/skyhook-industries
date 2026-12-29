@@ -27,7 +27,7 @@ void main(){
 FRAG="""#version 330
 in vec3 N;in vec2 UV;out vec4 outputColor;
 uniform vec3 col,eye,emission;uniform vec4 surface;
-in vec2 pUv;in float pMix;uniform int hasPrint;uniform sampler2D portrait;uniform int texMode,basic;uniform sampler2D tex;
+in vec2 pUv;in float pMix;uniform int hasPrint;uniform sampler2D portrait,airframe;uniform int texMode,basic;uniform sampler2D tex;
 float card(vec3 r,vec3 n,float exponent){return pow(max(dot(r,normalize(n)),0.),exponent);}
 void main(){
  vec3 albedo=col;float opacity=surface.z;
@@ -53,7 +53,10 @@ void main(){
  }
  vec3 c=max(shaded,vec3(0));c=c/(1.+c*.47);
  vec3 srgb=pow(c,vec3(1./2.2));
- if(hasPrint==1){vec4 plate=texture(portrait,pUv);srgb=mix(srgb,plate.rgb,pMix*smoothstep(.9,1.,plate.a)*.96);}
+ if(hasPrint!=0){
+   // The fin's ray-traced outline must never be projected on a second surface.
+   vec4 plate=hasPrint==2 && UV.x<.5 ? texture(airframe,pUv) : texture(portrait,pUv);
+   srgb=mix(srgb,plate.rgb,pMix*smoothstep(.9,1.,plate.a)*.96);}
  outputColor=vec4(srgb,opacity);
 }"""
 
@@ -72,7 +75,8 @@ class Stage:
   return self.vaos[g]
  def texture(self,url,unit=0):
   if url not in self.tex:
-   img=Image.open(ROOT/'public'/url.lstrip('/')).convert('RGBA').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+   path=self.base/'carrier-body.webp' if url=='carrier-body' else ROOT/'public'/url.lstrip('/')
+   img=Image.open(path).convert('RGBA').transpose(Image.Transpose.FLIP_TOP_BOTTOM)
    t=self.c.texture(img.size,4,img.tobytes(),alignment=1);t.build_mipmaps();t.filter=(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);t.anisotropy=8;t.repeat_x=False;t.repeat_y=False;self.tex[url]=t
   self.tex[url].use(unit)
  def update(self,world,f):
@@ -90,7 +94,9 @@ class Stage:
    p['model'].write(np.asarray(matrix,dtype='f4').tobytes());p['col'].value=m['color'];p['emission'].value=m['emissive'];p['surface'].value=(m['metal'],m['rough'],alpha,0);p['basic'].value=int(m['basic'])
    url=m.get('map') or m.get('alpha');p['texMode'].value=1 if m.get('map') else 2 if m.get('alpha') else 0
    if url:self.texture(url)
-   plate=o.get('plate');p['hasPrint'].value=int(bool(plate));p['portrait'].value=1
+   plate=o.get('plate');p['hasPrint'].value=2 if plate=='carrier' else int(bool(plate));p['portrait'].value=1
+   if plate=='carrier':
+    self.texture('carrier-body',2);p['airframe'].value=2
    if plate:
     ref=self.data['prints'][plate];self.texture('/vehicles/'+plate+'.webp',1)
     p['printEye'].value=ref['eye'];p['printCamera'].write(np.asarray(ref['vp'],dtype='f4').tobytes())
