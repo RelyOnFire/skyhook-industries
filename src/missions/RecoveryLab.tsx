@@ -17,6 +17,9 @@ const format=(v:number,d=1)=>Number(v.toFixed(d)).toLocaleString('en-US',{maximu
 const minutes=(t:number)=>format(t/60,2)+' min';
 const km=(v:number)=>format(v)+' km';
 const scale=(v:number)=>Math.abs(v)<.00001?'0':v.toExponential(3);
+// Engine-specific rounding in the last bits of conserved quantities can
+// change the displayed residual during hydration. Report an absolute bound.
+const balance=(v:number)=>Math.abs(v)<1e-10?'below 1e−10':Math.abs(v).toExponential(2);
 const modes={direct:'Mars departure',depot:'400 km depot'};
 const plots={
   clearance:['Lowest point','km'],phase:['Swing from nadir','°'],spin:['Spin speed at tip','km/s'],
@@ -116,7 +119,7 @@ function Record({r,a}:{r:Recovery;a:Scenario}){
         </table>
       </div>
       {r.release&&<p>At the end, the rotor still needs {format(r.energyGap,3)} MWh and {scale(r.angularGap)} kg·m²/s to match the design. Negative values mean a surplus.</p>}
-      <p className="tr-info">Relative balance errors after accounting for the cargo and actuators · energy {r.energyResidual.toExponential(2)} · angular momentum {r.angularResidual.toExponential(2)}.</p>
+      <p className="tr-info">Relative balance errors after accounting for the cargo and actuators · energy {balance(r.energyResidual)} · angular momentum {balance(r.angularResidual)}.</p>
     </div>
   </>;
 }
