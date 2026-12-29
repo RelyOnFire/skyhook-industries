@@ -168,6 +168,26 @@ def main():
                     assert event.value.path().read_bytes() == (ROOT / 'public' / path.lstrip('/')).read_bytes(), path
                 done('All five papers download intact from the library at phone width')
 
+                page.set_viewport_size({'width': 320, 'height': 720})
+                page.goto(origin + '/research/transport-economics/?loss=0&demand=46')
+                expect(page.locator('.tr-bars button').first).to_contain_text('12 tanker flights')
+                page.get_by_role('button', name='Cheap rockets').click()
+                expect(page.locator('.tr-finding')).to_contain_text('Starship sets the lowest')
+                page.get_by_role('button', name='1,000 ships').click()
+                expect(page.locator('.tr-bars button').first).to_contain_text('12,632 tanker flights')
+                page.get_by_role('button', name='Derated Zylon').click()
+                expect(page.locator('.tr-bars button:disabled')).to_have_count(3)
+                page.get_by_role('button', name='Reference', exact=True).click()
+                page.locator('.tr-switch button').nth(2).click()
+                expect(page.locator('.tr-parity')).to_contain_text('per tanker flight')
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.locator('#inputs summary').nth(1).click()
+                page.get_by_label('Gross mass at pickup (t)').fill('60')
+                expect(page.locator('.tr-bars button:disabled')).to_have_count(3)
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.set_viewport_size({'width': 390, 'height': 844})
+                done('Mars freight assumptions, pricing, mass exclusion and narrow layout')
+
                 # Keep study navigation and HTTP caching separate from the first-visit launch checks.
                 capture_page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
                 capture_page.on('pageerror', lambda error: report['errors'].append(str(error)))

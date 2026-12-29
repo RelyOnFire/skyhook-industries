@@ -1,0 +1,67 @@
+---
+import ProductionLayout from '../../layouts/ProductionLayout.astro';
+import TransportLab from '../../missions/TransportLab';
+import { arrival, departure } from '../../simulation/transport';
+import '../../styles/transport.css';
+---
+<ProductionLayout title="Interplanetary Transport Economics Lab — Skyhook Industries" description="Compare the cost of landing cargo on Mars with Starship, an orbital depot, direct skyhook injection or two tethers. Test launch prices, power, strength and demand.">
+  <article class="transport">
+    <header>
+      <div>
+        <div class="tr-kicker"><a href="/research/">Research</a> / Calculated model · 01</div>
+        <h1>Interplanetary Transport Economics Lab</h1>
+        <p>How much freight would make a skyhook cheaper than orbital refuelling? Compare four ways to land the same cargo on Mars.</p>
+      </div>
+      <svg viewBox="0 0 430 185" aria-hidden="true">
+        <g fill="none" stroke="#34444c">
+          <circle cx="79" cy="111" r="67"/><circle cx="79" cy="111" r="84"/>
+          <circle cx="365" cy="68" r="48"/>
+          <path d="M92 79 Q170 145 366 68" stroke-dasharray="3 5"/>
+          <path d="M91 96 Q197 -38 366 68" stroke="#79cfc6" stroke-width="1.5"/>
+          <path d="M91 96 Q182 -28 366 68" stroke="#dd9c70" stroke-dasharray="3 5"/>
+        </g>
+        <circle cx="222" cy="23" r="3" fill="#adfff4"/>
+        <image href="/planets/earth-small.webp" x="21" y="53" width="116" height="116"/>
+        <image href="/planets/mars-small.webp" x="328" y="31" width="74" height="74"/>
+        <image href="/planets/phobos-small.webp" x="322" y="86" width="17" height="17"/>
+        <g fill="#b5c5ce" font-family="monospace" font-size="12" letter-spacing="2">
+          <text x="168" y="151">EARTH</text><text x="344" y="140">MARS</text>
+        </g>
+      </svg>
+    </header>
+    <div class="tr-caption" id="compare"><span>Scenario estimates only. No route has been demonstrated end to end.</span>
+      <div><a href="#inputs">Edit assumptions</a> · <a href="#method">Method &amp; sources</a></div>
+    </div>
+    <noscript>These are the reference results. Enable JavaScript to change inputs or export a comparison.</noscript>
+    <TransportLab client:load/>
+    <section id="method">
+      <h2>How the calculation works</h2>
+      <p>The numbers answer a conditional cost question. Use the controls to find the launch price, strength or operating cadence that would change the result. All prices are illustrative US dollars. None represents a SpaceX quote.</p>
+      <details class="tr-panel" open>
+        <summary>What counts as a delivery?</summary>
+        <p>Every route starts on Earth and ends with useful freight on Mars. Annual demand × 26/12 gives the tonnes requested per opportunity. Buy whole flights and pay for the last partially filled vehicle. Divide the total bill by requested kilograms. The comparison assumes successful flights, one-way hardware and a steady market through the service life. It excludes development, reserves, returns and the value of ships left on Mars.</p>
+        <p>For both ship routes, budget a fixed top-up and net payload per ship. Round up the fleet first. Pool its fuel at one depot and round up the number of deliveries after losses. The depot price assumes sufficient capacity and throughput. The direct and network cases fly smaller independent modules. The non-cargo fraction must cover the entire remaining spacecraft, including landing systems.</p>
+        <p><a href="https://aerospaceamerica.aiaa.org/aiaa-spacex/">Donald Rapp’s example in Aerospace America</a> motivates the 1,200 t top-up and 100 t tanker inputs. At zero loss, that gives twelve tankers per ship. It is an illustrative Mars case. <a href="https://arstechnica.com/space/2026/11/nasas-new-moon-plan-is-taking-shape-but-some-big-questions-remain/">Lunar mission estimates</a> have different mission requirements. No tanker count is hard-coded.</p>
+      </details>
+      <details class="tr-panel">
+        <summary>How do strength and release speed enter the bill?</summary>
+        <p>Two equal 2,000 km arms rotate about a circular hub. The <a href="/reference-architecture/">v0.4 taper integral</a> sizes both for the gross pickup, plus 5 t per tip and a 30 t hub. Enter allowable specific strength after derating. The Zylon preset uses 75% retention and a safety factor of two from the <a href="/research/materials/">Materials Observatory</a>. A mass over the ceiling excludes the rotor. Power equipment costs extra and has no separate mass in this first screen.</p>
+        <p>At the low point, specific orbital energy is <code>ε₀ = v²/2 − μ/r</code>. The reference uses 100 km and 4.1 km/s inertial. Raising pickup to 150 km moves the hub too. Atmospheric drag, heating, ascent and recovery require a separate flight model. They can change the price per launch and the viable payload.</p>
+        <p>For the depot, find a release on the upward swing into a bound orbit with 400 km perigee. At that perigee the module brakes to circular speed. Subtract the burned mass fraction <code>1 − exp(−Δv / (g₀ Isp))</code> from the propellant fraction before applying boil-off. Docking, timing, guidance reserves and tank disposal remain open.</p>
+        <p>Direct release requires an upper-tip energy of at least <code>v∞²/2</code>. For an ideal circular, coplanar Hohmann transfer, the excess speeds are {departure.toFixed(3)} km/s leaving Earth and {arrival.toFixed(3)} km/s arriving at Mars. These follow from vis-viva using <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">JPL semimajor axes</a> and <a href="https://ssd.jpl.nasa.gov/astro_par.html">solar GM and AU</a>. The Phobos estimate solves <code>ωr = √(v∞² + 2μ/r)</code> in Mars coordinates, then subtracts the orbital radius and moon radius.</p>
+        <p>These are unloaded, prescribed motions. A real payload alters the hub orbit and spin. The calculation does not establish a safe post-capture perigee, viable release vector, rendezvous, capture shock margin or stable return to the next pickup. <a href="/lab/capture/">Check capture loads separately.</a></p>
+      </details>
+      <details class="tr-panel">
+        <summary>How many rotors, how much power?</summary>
+        <p>Mechanical work per pickup is gross mass times the change from ε₀ to release energy. Divide by efficiency for electrical input. Divide MWh by net MW to get recharge hours. Round up to whole alternating tip opportunities, spaced by <code>π / (ωspin − norbit)</code> with both rates in radians per second. Non-forward swings are excluded. Both tips are assumed usable. Phobos braking gives no Earth reboost credit.</p>
+        <p>The depot can fill throughout the <a href="https://science.nasa.gov/planetary-science/programs/mars-exploration/mission-timeline/">roughly 26 months between opportunities</a>. Direct and network pickups must fit the selected departure window. Phobos arrivals use a separate window of equal duration. Multiply each period by availability, round slots down, and round required facilities up. Every rotor or receiver is charged for its entire life, including idle months.</p>
+        <p>This optimistic capacity assumes independent stations and an available ground launch whenever needed. It does not schedule launch pads, traffic conflicts, orbital alignment, eclipse or thermal limits. Stored power, thrust, torque and angular momentum control need independent sizing. For perspective, <a href="https://ntrs.nasa.gov/api/citations/20130000638/downloads/20130000638.pdf#page=46">NASA’s MXER example</a> describes reboost over weeks. The short intervals here are energy-based lower bounds, with no demonstrated propulsion system to match them.</p>
+      </details>
+      <details class="tr-panel">
+        <summary>How are fixed costs recovered?</summary>
+        <p>Each Earth facility costs dry kilograms × installed price, plus assembly and installed power. Add the depot or the required number of Phobos stations. For real annual discount rate <i>r</i> and lifetime <i>N</i>, annual capital recovery is <code>r / (1 − (1+r)⁻ᴺ)</code>, or <code>1/N</code> at zero interest. Add the annual upkeep fraction and multiply by the campaign length in years.</p>
+        <p>Add launches, modules and marginal electricity once. The graph samples costs on a logarithmic grid. The crossover table separately compares full campaign bills at each integer demand. Equal costs do not count as a win. Results outside 1–100,000 t/year are unknown.</p>
+      </details>
+    </section>
+  </article>
+</ProductionLayout>
