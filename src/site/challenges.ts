@@ -2,16 +2,16 @@ export const challenges = [
   {
     id:'tether-strength', area:'Materials', title:'What strength survives the joint?',
     summary:'Measure how much of a line’s strength remains after adding a termination. The answer sets the mass of tether needed to carry a payload.',
-    baseline:'The 15 t payload case needs 5.86 MJ/kg of usable specific strength under the assumptions of the ideal mass budget. This is a design requirement, not a measured material property.',
-    task:'Use paired measurements from the same terminated line. Divide failure load in newtons by linear density in kg/m. Apply the stated safety allowance once. Report the range across specimens alongside the average.',
-    evidence:'Failure load (N), linear density (kg/m), termination type, sample count, conditioning, failure location and safety factor',
+    baseline:'The 220 km simulation assumes a 1.4665 MJ/kg working limit per structural fibre mass and 0.01 s of Kelvin–Voigt damping. The line went slack after release when we set damping to zero.',
+    task:'Compare joined and unjoined specimens under preload. Record vibration decay and failure force. Divide force by structural fibre kg/m and report the full assembly kg/m separately. Apply the safety factor once to measured retained strength.',
+    evidence:'Failure load (N), fibre and finished line mass (kg/m), damping, termination, conditioning, sample count and safety factor',
     decision:'If the lower bound falls below the requirement, rerun the mass budget with that value. A shortfall tells us how much to change the payload or the line design.',
-    tool:'Reproduce the mass threshold', href:'/reference-architecture/#mass-closure', source:'Material assumptions', reference:'/lab/method/#materials'
+    tool:'Inspect the flexible line', href:'/reference-architecture/#design', source:'Material assumptions', reference:'/lab/method/#materials'
   },
   {
     id:'capture-load', area:'Capture', title:'Can the grapple absorb the closing motion?',
     summary:'Compare the energy in a missed velocity match with the available stopping distance and the peak force the attachment can take.',
-    baseline:'The capture study estimates mean force from relative speed, effective mass and stopping distance. A low average can hide a damaging spike. The Expeditions animation illustrates a proposed sequence.',
+    baseline:'The 220 km swing assumes perfect arrival. Even then the peak line load reaches 92% of the working limit. The capture calculator estimates the extra stopping force from an arrival error. A low average can hide a damaging spike.',
     task:'Run one case in the capture study. Compare it with a measured force–displacement curve at the same closing speed and direction. Integrate the loading curve over the usable stroke, then check peak force and rebound separately.',
     evidence:'Case link, support conditions, closing speed (m/s), stroke (m), force samples (N), attachment limit (N) and rebound speed',
     decision:'A candidate must absorb the required energy within the available travel while staying below the force limit. Either shortfall narrows the allowed approach speed.',
@@ -20,11 +20,11 @@ export const challenges = [
   {
     id:'orbit-recovery',area:'Recovery',title:'Can the skyhook repeat the flight?',
     summary:'Check whether the facility can restore its orbit and rotation before the next pickup with the power or propellant available.',
-    baseline:'Flight Studio tracks the state after release. Returning to the original altitude alone does not establish that the tip can meet another vehicle.',
-    task:'Save an Earth flight and repeat it with a different recovery budget. Hold payload and release geometry fixed. Compare the next usable encounter, the lowest tip clearance and the resources used.',
-    evidence:'Both design files, payload (t), orbit and spin before and after recovery, elapsed time (s), power (kW) or propellant used (kg)',
-    decision:'Identify the first constraint that prevents the second pickup. If both cases succeed, report how close the limiting case comes to its boundary.',
-    tool:'Run an Earth flight',href:'/lab/',source:'Recovery model and limits',reference:'/lab/method/#recovery'
+    baseline:'A rigid 300 km arm repeated three ideal cycles but exceeded its working limit in a flexible simulation. The 220 km arm has passed one flexible swing.',
+    task:'Start with the 220 km inputs. Model three 10 t lifts with a 300 t dry ceiling. Carry fuel and vibration forward, track the inbound cargo separately and test a missed pickup. Compare the next encounter, clearance, line tension and resources used.',
+    evidence:'Inputs and controls, position and velocity errors, spin, peak load and slack, elapsed time, power and propellant',
+    decision:'Report the first failed constraint or show a fourth matched encounter with margins and a complete actuator budget.',
+    tool:'Get the 220 km inputs',href:'/reference-architecture/#design',source:'Rigid recovery results',reference:'/reference-architecture/#recovery'
   },
   {
     id:'line-damage',area:'Survivability',title:'How does a damaged line share its load?',

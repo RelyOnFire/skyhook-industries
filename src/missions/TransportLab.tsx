@@ -98,7 +98,7 @@ function Ledger({study,bill,a}:{study:Study;bill:Bill;a:Scenario}) {
     ['Suborbital launches',fmt(pickups)],
     ...(ships?[
       ['Propellant needed',fmt(ships*a.topUp,2)+' t'],
-      ['After storage loss',fmt((tankers*a.tankerLoad+pickups*study.f.propellant)*(1-a.loss/100),2)+' t'],
+      ['After storage loss',fmt(bill.propellantAfterLoss,2)+' t'],
       ['Ship departures / day',fmt(ships/a.window,2)]
     ] as [string,string][]:[]),
     ['Earth rotors',fmt(earthUnits)],
@@ -271,12 +271,12 @@ export default function TransportLab(){
       <p>The numbers below assume an imposed circular orbit and spin. <a href={inspect}>Simulate the swing and recovery →</a></p>
       <div className="tr-ledger-grid">
         <div className="tr-panel"><h3>Earth rotor</h3>
-        <strong>{fmt(f.mass,1)} t</strong><p>{fmt(a.limit)} t ceiling · {fmt(f.taper,2)}× taper. The 4,000 km rotor picks up {fmt(a.load,2)} t at {fmt(a.altitude,1)} km. {f.period?'Alternating tips reach nadir every '+fmt(f.period*60,1)+' minutes.':'No forward swing.'}</p>
+        <strong>{fmt(f.mass,1)} t</strong><p>{fmt(a.limit)} t ceiling · {fmt(f.taper,2)}× taper. The earlier 4,000 km rotor picks up {fmt(a.load,2)} t at {fmt(a.altitude,1)} km. {f.period?'Alternating tips reach nadir every '+fmt(f.period*60,1)+' minutes.':'No forward swing.'}</p>
         <a href="/research/materials/">Check the material →</a></div>
         <div className="tr-panel"><h3>Orbital depot</h3>
         <strong>{f.depotError?'Excluded':fmt(f.propellant,2)+' t per lift'}</strong>
         <p>{f.depotError||'A returning 400 km perigee requires a '+fmt(f.burn*1000)+' m/s braking burn. The remaining propellant still incurs storage and transfer losses.'}</p>
-        <a href="/reference-architecture/">See the mass model →</a></div>
+        <a href="/reference-architecture/#mass-closure">See the v0.4 mass model →</a></div>
         <div className="tr-panel"><h3>Mars transfer</h3>
         <strong>{fmt(f.upperSpeed,2)} km/s</strong><p>Unloaded upper tip. Departure needs {fmt(f.requiredSpeed,2)} km/s at that altitude. {f.directError||'The energy check passes. Release direction and timing remain open.'}</p>
         <a href="/lab/phobos/">Study Phobos →</a></div>

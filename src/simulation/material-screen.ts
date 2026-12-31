@@ -36,7 +36,7 @@ export const screens=[
   {name:'Phobos orbit · rotor',...match(rotor(MARS.mu/1e9,9375,100,.4)),note:'Free rotor elsewhere on the same Mars orbit · lunar span and spin. Excludes Phobos gravity.'},
   {name:'Phobos · anchored',s:anchored,tipSpeed:null,taper:1,note:'Separate P1 default · peak of both uniform arms, 50 mm² Zylon HM, 3 t inward payload. Depends on density.'},
   {name:'LEO · relay',...match(rotor(mu,R+1600,300,1.2)),note:'Earth Studio geometry · 600 km span, 1,600 km hub altitude, 1.2 km/s spin speed.'},
-  {name:'Earth · reference',...match(reference),note:'4,000 km span, 2,100 km hub altitude, 4.1 km/s groundward tip speed in the inertial frame.'},
+  {name:'Earth · v0.4 (earlier)',...match(reference),note:'Earlier 4,000 km span, 2,100 km hub altitude, 4.1 km/s groundward tip speed in the inertial frame.'},
   {name:'Earth · GEO elevator',s:Math.max(lift(R),lift(R+100000))/Math.log(taper),tipSpeed:null,taper,note:'100,000 km stationary line · same peak-to-end taper cap as Earth reference ('+taper.toFixed(2)+'×). Separate self-weight test.'}
 ].sort((a,b)=>a.s-b.s);
 export const graphite='https://ntrs.nasa.gov/citations/20090034484';

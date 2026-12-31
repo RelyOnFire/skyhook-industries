@@ -279,7 +279,7 @@ html[data-theme="paper"] .mobile-nav a.active {
 }
 
 .scale-bar.tether {
-  width: 31.4%;
+  width: calc(100% * var(--arm-km) / 12742);
   background: #f5f7f7;
 }
 

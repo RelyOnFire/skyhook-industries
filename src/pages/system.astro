@@ -7,8 +7,8 @@ import FlightStory from '../components/FlightStory.astro';
   <section class="page-hero">
     <p class="eyebrow">Engineering Proposal / MXT study</p>
     <h1>A machine in two motions.</h1>
-    <p>The Skyhook orbits Earth while rotating around its own center of mass. That combination creates the handoff: a lower tip that can momentarily move much more slowly than the orbital center, and an upper tip that moves faster.</p>
-    <a class="cta" href="/research/library/#cislunar-tether-transport">Read Hoyt and Uphoff’s cislunar paper →</a>
+    <p>A rotating tether, or rotovator, spins as it orbits Earth. Its tip slows to match a payload in a 300 km parking orbit. As the arm swings outward, that same tip accelerates the payload toward a higher orbit.</p>
+    <a class="cta" href="/reference-architecture/">Inspect the 10 t simulation →</a>
   </section>
 
   <FlightStory />
@@ -31,31 +31,35 @@ import FlightStory from '../components/FlightStory.astro';
               <text x="359" y="98" fill="#9dafb6" font-family="monospace" font-size="12">ROTATION</text><text x="53" y="216" fill="#7f939c" font-family="monospace" font-size="12">ORBIT</text><text x="293" y="181" fill="#9dafb6" font-family="monospace" font-size="12">COM</text>
             </svg>
           </div>
-          <div class="body-copy"><p>For the current study, “~4,000 km” means the physical tether length class, not a claim that every final design will use exactly that span. A symmetric two-ended configuration is attractive because it avoids assuming a separate multi-million-ton counterweight, but payload capture still changes the system’s center of mass and rotational state.</p><p>That makes mass distribution and post-capture control part of the architecture, not details to be added later.</p></div>
+          <div class="body-copy"><p>The diagram illustrates rotation about the center of mass. In the 220 km study a heavy hub balances a single working arm. At pickup, the hub is 520 km above Earth and moving at 9.620 km/s. The tip is 220 km closer to Earth and moving at 7.736 km/s.</p><p>Attaching 10 tonnes at the tip changes the center of mass and sends a tension wave through the line.</p></div>
         </div>
 
-        <div class="scale-reference" aria-label="Same-scale comparison of Earth diameter and the current Skyhook tether length target">
+        <div class="scale-reference" aria-label="Same-scale comparison of Earth’s diameter and two simulated arm lengths">
           <div class="figure-head"><span>Fig. 03 / Scale reference</span><span>Physical lengths / same scale</span></div>
           <div class="scale-row">
             <div class="scale-meta"><b>EARTH</b><span>Mean diameter</span><strong>12,742 km</strong></div>
             <div class="scale-track" aria-hidden="true"><span class="scale-bar earth"></span></div>
           </div>
           <div class="scale-row">
-            <div class="scale-meta"><b>SKYHOOK STUDY</b><span>Physical tether length</span><strong>~4,000 km</strong></div>
-            <div class="scale-track" aria-hidden="true"><span class="scale-bar tether"></span></div>
+            <div class="scale-meta"><b>ASTRA-220</b><span>Single arm</span><strong>220 km</strong></div>
+            <div class="scale-track" aria-hidden="true"><span class="scale-bar tether" style="--arm-km:220"></span></div>
           </div>
-          <p class="scale-note">Scale comparison only. This is not an orbital-geometry diagram and does not depict a ground connection.</p>
+          <div class="scale-row">
+            <div class="scale-meta"><b>ELECTRIC</b><span>Comparison arm</span><strong>300 km</strong></div>
+            <div class="scale-track" aria-hidden="true"><span class="scale-bar tether" style="--arm-km:300"></span></div>
+          </div>
+          <p class="scale-note">Each bar uses the same scale. The 300 km parking altitude describes where the tip meets the cargo. Arm length measures the distance from hub to tip.</p>
         </div>
 
         <div class="architecture-readout">
-          <div class="figure-head"><span>Fig. 04 / First numerical closure</span><span>Reference Architecture v0.3</span></div>
-          <p class="body-copy">A first screening model now exists behind the study length. It assumes two equal 2,000 km arms, a 100 km lower-tip altitude at the radial pass, and a circular center-of-mass orbit. That puts the center of mass at about 2,100 km altitude and the opposite tip at about 4,100 km.</p>
+          <div class="figure-head"><span>Fig. 04 / A 10 t lift</span><span>Calculated Model · Astra-220</span></div>
+          <p class="body-copy">The rocket carries the load all the way to low Earth orbit. That makes the tether’s job easier and raises the demands on the rocket. The simulation tests the next part of the trip.</p>
           <div class="sequence compact-sequence">
-            <div class="sequence-row"><b>3.0</b><strong>km/s lower tip</strong><span>54.3 min rotation / 10.72 km/s upper tip / 10.88 MJ/kg lower-arm self-load index</span></div>
-            <div class="sequence-row"><b>4.1</b><strong>km/s lower tip</strong><span>75.9 min rotation / 9.62 km/s upper tip / 7.24 MJ/kg lower-arm self-load index</span></div>
-            <div class="sequence-row"><b>5.0</b><strong>km/s lower tip</strong><span>112.6 min rotation / 8.72 km/s upper tip / 5.16 MJ/kg lower-arm self-load index</span></div>
+            <div class="sequence-row"><b>0 s</b><strong>Capture</strong><span>At the lowest point the cargo and tip have identical positions and velocities by assumption.</span></div>
+            <div class="sequence-row"><b>34 s</b><strong>Peak load</strong><span>The most heavily loaded section reaches 92% of the assumed working limit.</span></div>
+            <div class="sequence-row"><b>375 s</b><strong>Release</strong><span>The cargo reaches the energy of a high, bound Earth orbit. A further burn would be needed to leave for Mars.</span></div>
           </div>
-          <p class="body-copy">The 4.1 km/s row is included because Boeing’s HASTOL Phase I study used a 100 km / 4.1 km/s inertial rendezvous in a very different 600 km architecture. Skyhook Industries has not adopted that vehicle speed as a requirement. The sensitivity is the point: making the lower tip easier to reach forces the tether to rotate harder, which raises structural load quickly.</p>
+          <p class="body-copy"><a href="/reference-architecture/#loads">Inspect the two load histories →</a> · <a href="/reference-architecture/#v04">Why the earlier suborbital pickup failed →</a> · <a href="/research/library/#cislunar-tether-transport">Hoyt and Uphoff’s cislunar paper ↗</a></p>
         </div>
       </div>
     </div>
@@ -103,7 +107,7 @@ import FlightStory from '../components/FlightStory.astro';
           <div class="sequence-row"><b>D</b><strong>RESTORE</strong><span>The facility climbs back toward its operational state before the next mission.</span></div>
         </div>
         <p class="body-copy">This does not make the complete transportation chain “fuel free.” The vehicle arriving from Earth still needs propulsion, and the recovery rate depends on orbit, magnetic-field geometry, current collection, conductor design, power and plasma conditions.</p>
-        <p class="body-copy">The v0.3 screening model also puts a scale on the recovery problem. In the deliberately aggressive 4.1 km/s full lower-to-upper transfer, the payload gains about 61.4 MJ/kg of Earth-relative mechanical energy. Recovering that in one day would require an ideal average of about 0.71 MW per metric tonne of payload before losses. Earlier release or longer recovery time reduces the requirement.</p>
+        <p class="body-copy">With ideal actuators, the rigid 300 km electric arm averaged 7.64 days and 3.07 t of propellant per cycle over three simulated lifts. Its flexible counterpart overloaded on the first catch. The <a href="/reference-architecture/#recovery">220 km candidate still needs its own recovery test</a>.</p>
       </div>
     </div>
   </section>
@@ -113,8 +117,8 @@ import FlightStory from '../components/FlightStory.astro';
       <div class="section-grid">
         <p class="chapter-label">05 / Structure</p>
         <div>
-          <h2>Four thousand kilometres cannot behave like one rope.</h2>
-          <p class="lede">The current structural direction is tapered, redundant and sectional: more material where the load demands it, multiple load paths where damage is credible, and boundaries that help keep a local failure local.</p>
+          <h2>What happens when the line stretches?</h2>
+          <p class="lede">The simulation uses a tapered line. A practical tether would also need multiple load paths so it could carry tension around local damage.</p>
           <figure class="structure-study">
             <img src="/studies/tether-specimen.webp" alt="Three braided strands with diagonal cross-links between two tensile grips" width="1280" height="680" loading="lazy" decoding="async" />
             <figcaption><b>Multiline specimen</b> · The long strands carry tension. Diagonal links offer a path around local damage. <a href="/roadmap/">See the proposed test ↗</a></figcaption>
@@ -125,7 +129,7 @@ import FlightStory from '../components/FlightStory.astro';
             <div class="hard-row"><b>SECTIONS</b><span>INSPECTION / REPLACEMENT / ISOLATION / CONTROLLED FAILURE BOUNDARIES</span></div>
             <div class="hard-row"><b>MATERIAL</b><span>ALLOWABLE SPECIFIC STRENGTH AFTER JOINTS / FATIGUE / ENVIRONMENT / SAFETY FACTOR</span></div>
           </div>
-          <p class="body-copy">For the 4.1 km/s comparison case, distributed self-load alone gives an ideal lower-arm center-to-tip taper ratio of about 6.1× at 4 MJ/kg allowable specific strength, 3.3× at 6 MJ/kg and 2.5× at 8 MJ/kg. Those are not mass estimates: payload tension, capture hardware, joints, redundancy and damage allowance still have to set the absolute section size.</p>
+          <p class="body-copy">In the 220 km model, removing the assumed damping caused slack about 44 seconds after release. <a href="/roadmap/#tether-strength">Measure a joined line under preload</a> to learn how much vibration it dissipates and how much strength survives.</p>
         </div>
       </div>
     </section>

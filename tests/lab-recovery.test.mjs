@@ -124,3 +124,15 @@ test('E0 angular impulse bound is independent of the ideal actuator and uses orb
   assert.ok(b.seconds>86400 && b.amps>1000);
   assert.equal(momentumBudget(run(initial)),null);
 });
+
+test('depot ledger uses the same delivered fuel as the flight count',()=>{
+  for (const scenario of [initial,poweredTrial]) {
+    const study=prepare(scenario);
+    const depot=study.plans.find(p=>p.id==='depot');
+    const bill=depot.quote(1000);
+    const delivered=scenario.checked?depot.test.fuel:study.f.propellant;
+    close(bill.propellantAfterLoss,bill.pickups*delivered*(1-scenario.loss/100));
+    assert.ok(bill.propellantAfterLoss>=bill.ships*scenario.topUp);
+    assert.ok(bill.propellantAfterLoss-delivered*(1-scenario.loss/100)<bill.ships*scenario.topUp);
+  }
+});

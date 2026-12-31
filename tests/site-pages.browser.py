@@ -64,6 +64,21 @@ def main():
                         report['errors'].append(f'Horizontal page overflow: {route} at {width}px')
                     report['pages'].append({'route': path, 'width': width, 'overflow': overflow})
 
+            for path in ['/', '/reference-architecture/']:
+                page.goto(origin + path + '#loads')
+                chart = page.locator('[data-swing]')
+                chart.get_by_role('button', name='220 km peak').click()
+                expect(chart.locator('[data-reading]').first).to_have_text('0.92×')
+                chart.get_by_role('button', name='300 km peak').click()
+                expect(chart.locator('[data-reading]').last).to_have_text('1.36×')
+                chart.get_by_role('button', name='220 km release').click()
+                expect(chart.locator('output')).to_have_text('375 s')
+                chart.get_by_role('slider').press('End')
+                expect(chart.locator('[data-reading]').last).to_have_text('Slack')
+                chart.get_by_role('slider').press('Home')
+                expect(chart.locator('output')).to_have_text('0 s')
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
+
             page.goto(origin + '/research/dyson-swarm/')
             collector = page.get_by_role('region', name='Collector calculation')
             expect(collector).to_contain_text('Heat limits output here')
