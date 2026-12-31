@@ -1,5 +1,6 @@
 ---
 import ReportOpening from '../components/ReportOpening.astro';
+import SwingStudy from '../components/SwingStudy.astro';
 import ProductionLayout from '../layouts/ProductionLayout.astro';
 const massCases = [
   { strength: 4, tether: 599.9, dry: 639.9 },
@@ -8,12 +9,67 @@ const massCases = [
   { strength: 10, tether: 103.8, dry: 143.8 },
 ];
 ---
-<ProductionLayout title="Reference Architecture — Skyhook Industries" description="The current numerical Skyhook study: 4,000 km geometry, first-order tether mass, payload sensitivity, architecture trades and the assumptions still left open.">
+<ProductionLayout title="Earth skyhook study · Reference Architecture — Skyhook Industries" description="Inspect the calculated loads of two rotating arms lifting 10 tonnes from a 300 km parking orbit. Compare the first flexible swing, rigid-body recovery and earlier sizing study.">
+  <SwingStudy full />
+  <section class="paper-section" id="design">
+    <div class="section-grid">
+      <p class="chapter-label">01 / Flexible line</p>
+      <div>
+        <h2>What changed between the two arms?</h2>
+        <p class="lede">Both tips meet 10 tonnes of cargo at 7.736 km/s in a circular equatorial orbit. Even with a perfect speed match, the extra mass the line must accelerate sends a wave of tension up the arm.</p>
+        <p class="body-copy">The new design, Astra-220, moves over 66 tonnes from the hub into the line. It changes the taper, spin and carrier orbit together. Each rotor has one arm, a 4.8 t capture head and a total dry mass of 300 t. Both start with an additional 14.821 t of propellant.</p>
+        <div class="comparison">
+          <table>
+            <caption>First simulated pickup · calculated model</caption>
+            <thead><tr><th scope="col">Arm length</th><th scope="col">220 km</th><th scope="col">300 km</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Line with passive mass</th><td>135.0 t</td><td>68.6 t</td></tr>
+              <tr><th scope="row">Dry hub</th><td>160.2 t</td><td>226.6 t</td></tr>
+              <tr><th scope="row">Initial spin (rad/s)</th><td>0.00857</td><td>0.00560</td></tr>
+              <tr><th scope="row">Peak / working limit</th><td>0.920×</td><td>1.363×</td></tr>
+              <tr><th scope="row">Time of peak</th><td>34.36 s</td><td>67.24 s</td></tr>
+              <tr><th scope="row">Release</th><td>375.23 s</td><td>658.01 s</td></tr>
+              <tr><th scope="row">First slack within 900 s</th><td>None</td><td>≈718 s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-copy"><strong>Where does the cargo go?</strong> The release target is −1.019 MJ/kg of Earth-relative orbital energy. The cargo remains bound to Earth in a high staging orbit. A Mars departure would need a further burn, a timed trajectory and a check of lunar perturbations.</p>
+        <p class="body-copy"><strong>What does 100% mean?</strong> Starting with <a href="https://www.toraycma.com/wp-content/uploads/T1100G-Technical-Data-Sheet.pdf">T1100G strand data</a>, we assume 75% strength retention and a safety factor of two. This gives a working limit of 1.4665 MJ/kg per structural fibre mass. Crossing it consumes design margin. Actual breaking strength, joint losses and damping still need measurement. The 220 km line contains 112.5 t of structural fibre and 22.5 t of passive mass.</p>
+        <p class="body-copy"><strong>What could overturn this result?</strong> At the nominal starting mass the 220 km line stayed taut through the next closest approach to Earth in a free coast. With zero axial damping it went slack at about 419 seconds. Starting with empty tanks also led to slack. Either result makes the subsequent line motion uncertain.</p>
+        <details class="reproduce">
+          <summary>Reproduce the two flexible swings</summary>
+          <p>Start at the lowest point with a straight, preloaded line. Each simulation uses 160 tension-only links, planar Earth gravity including J₂, 70% of the 324 GPa fibre modulus and an assumed 0.01 s Kelvin–Voigt damping coefficient. The solver advances in 0.005 s steps, interpolates the first upward crossing of the energy target and removes the cargo at the end of that step. The chart samples once per second.</p>
+          <p>The hub and tip move freely. The model omits drag, prior vibration, grapple travel and active recovery. The input files are for the offline solver.</p>
+          <p><a download href="/research/earth-rotor/astra-220.json">220 km inputs (JSON)</a> · <a download href="/research/earth-rotor/electric-300.json">300 km inputs (JSON)</a> · <a download href="/research/earth-rotor/loads.csv">Load history (CSV)</a> · <a href="https://github.com/RelyOnFire/skyhook-industries/tree/74983d9f622bfd5bf07384827e495a67588eee04/analysis/earth_rotor">Code and instructions ↗</a></p>
+        </details>
+      </div>
+    </div>
+  </section>
+  <div class="paper-band" id="recovery">
+    <section class="paper-section">
+      <div class="section-grid">
+        <p class="chapter-label">02 / Rigid model</p>
+        <div>
+          <h2>Can it return for the next pickup?</h2>
+          <p class="lede">A separate simulation let the arm rotate without stretching. With ideal actuators and corrections calculated in advance, two designs each completed three successive 10 t cycles and returned to the required tip speed and radius for a fourth pickup.</p>
+          <div class="fact-table">
+            <div class="fact-row"><b>6 MW electric</b><p>300 km arm. First release at 657.43 s. Average cycle of 7.64 days and 3.07 t of propellant per lift.</p><small>Flexible peak 1.36×</small></div>
+            <div class="fact-row"><b>150 A electrodynamic</b><p>200 km cargo arm and 100 km counter-arm. Average cycle of 17.39 days and 0.52 t of propellant per lift.</p><small>Flexible peak 1.75×</small></div>
+          </div>
+          <p class="body-copy">Both exceeded the working limit when we let the line stretch. The rigid calculation also places each incoming payload at the tip. It leaves the approach trajectory and timing unsolved. Its cycle times and propellant costs apply only to those rigid cases. <a href="https://github.com/RelyOnFire/skyhook-industries/tree/74983d9f622bfd5bf07384827e495a67588eee04/analysis/earth_rotor">Reproduce both control schedules ↗</a></p>
+          <p class="body-copy"><strong>The next test for Astra-220</strong> is three flexible cycles with fuel consumption and residual vibration carried forward. The smaller hub leaves room for a proposed 4 MW system on paper. We still need a workable thrust schedule, a missed-catch test and a fourth rendezvous with separately tracked cargo. No design here has passed all of those tests or flown in space.</p>
+          <a class="cta light" href="/roadmap/#open-questions">Help test the remaining assumptions →</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="v04">
   <ReportOpening>
-    <p class="eyebrow">Calculated Model / Reference Architecture v0.4</p>
-    <h1>Put the numbers where they can be challenged.</h1>
-    <p>The current Skyhook study uses a 4,000 km two-arm tether as a working geometry. This page shows what that choice implies before any of it is promoted from study value to specification.</p>
-    <p><a href="/research/transport-economics/">Test this rotor against orbital refuelling →</a> · <a href="/research/orbital-recovery/">Check whether it can complete a swing →</a></p>
+    <p class="eyebrow">Historical comparison / v0.4 · Calculated Model</p>
+    <h2 class="archive-title">Why we moved on from 4,000 km.</h2>
+    <p>The earlier design aimed to collect a 15 t payload before it reached orbit. A mass calculation suggested it could fit inside 300 t with a strong enough line. When we simulated the unpowered swing, the loaded arm turned back before release. The calculations below preserve that comparison.</p>
+    <p><a href="/research/orbital-recovery/">Run the earlier swing →</a> · <a href="/research/transport-economics/">Inspect the earlier cost model →</a></p>
     <Fragment slot="figure">
       <div class="mass-chart">
         <div class="chart-title">Dry facility mass <span>15 t design payload</span></div>
@@ -26,12 +82,13 @@ const massCases = [
       <figcaption><b>Allowable specific strength (MJ/kg)</b><span>v0.4 screening model</span></figcaption>
     </Fragment>
   </ReportOpening>
+  </div>
 
   <section class="paper-section">
     <div class="section-grid">
-      <p class="chapter-label">01 / Baseline</p>
+      <p class="chapter-label">v0.4 / Geometry</p>
       <div>
-        <h2>The first model has a shape.</h2>
+        <h2>Two equal arms in a circular orbit.</h2>
         <p class="lede">The screening architecture is two equal 2,000 km arms. At the comparison capture instant, the lower tip is 100 km above Earth and moving at 4.1 km/s inertial speed. That puts the center of mass at about 2,100 km altitude.</p>
         <div class="fact-table">
           <div class="fact-row"><b>Total length</b><p>4,000 km physical tether.</p><small>Study value</small></div>
@@ -91,7 +148,7 @@ const massCases = [
           <div class="fact-row"><b>10 MJ/kg</b><p>10 t payload: symmetric 117.8 t; single-working-arm balanced 111.1 t.</p><small>~6% saving</small></div>
         </div>
         <p class="body-copy">The single-working-arm case still needs roughly 5–7 t of dedicated counter-tip balance at equal arm lengths. Making the working arm longer increases the required counterbalance rapidly. The mathematically zero-ballast solution makes the opposite arm longer than 2,000 km, which would carry that tip hundreds of kilometres below Earth's reference surface during a full rotation.</p>
-        <p class="body-copy"><strong>The symmetric two-working-arm layout therefore remains the preferred baseline.</strong> It is slightly heavier, but it avoids dedicated tip ballast, preserves two useful ends and satisfies the current minimum-altitude geometry naturally.</p>
+        <p class="body-copy"><strong>The earlier study favoured two working arms.</strong> It is slightly heavier, but it avoids dedicated tip ballast, preserves two useful ends and satisfies the v0.4 altitude constraint.</p>
       </div>
     </div>
   </section>
@@ -107,24 +164,18 @@ const massCases = [
           <div class="sequence-row"><b>8</b><strong>MJ/kg / 15 t payload</strong><span>188.4 t dry facility → COM shifts 147.5 km → COM speed drops about 204 m/s.</span></div>
           <div class="sequence-row"><b>10</b><strong>MJ/kg / 15 t payload</strong><span>143.8 t dry facility → COM shifts 188.9 km → COM speed drops about 261 m/s.</span></div>
         </div>
-        <p class="body-copy">The current model calculates the immediate osculating COM orbit only. It does not yet propagate both tether tips through the resulting orbit. That is the next critical calculation because the facility can be structurally light and still be operationally unusable if post-capture phasing drives a tip too low.</p>
+        <p class="body-copy">The v0.4 calculation ends with the orbit immediately after capture. The follow-up swing test tracks both ends as the carrier moves.</p>
       </div>
     </div>
   </section>
 
   <section class="paper-section">
     <div class="section-grid">
-      <p class="chapter-label">06 / Next closure</p>
+      <p class="chapter-label">v0.4 / Follow-up</p>
       <div>
-        <h2>What happens over the next rotation?</h2>
-        <p class="lede">The <a href="/lab/">Earth Tether Lab</a> propagates a rigid-tether model. The next check for this reference architecture is to match its geometry, mass distribution and capture state, then compare both tip altitudes through a full rotation. Record the model differences before interpreting the minimum clearance.</p>
-        <div class="hard-list">
-          <div class="hard-row"><b>ORBIT</b><span>PROPAGATE POST-CAPTURE COM STATE THROUGH A FULL ROTATION</span></div>
-          <div class="hard-row"><b>TIPS</b><span>TRACK BOTH TIP ALTITUDES AND PHASING THROUGH THE NEW ORBIT</span></div>
-          <div class="hard-row"><b>RELEASE</b><span>SOLVE RELEASE PHASE FOR LEO / GTO / CISLUNAR / ESCAPE TARGETS</span></div>
-          <div class="hard-row"><b>CONTROL</b><span>DETERMINE HOW QUICKLY REBOOST OR ATTITUDE CONTROL MUST RESPOND</span></div>
-        </div>
-        <p class="body-copy">The calculation and generated tables are public in the repository. If the assumptions change, the model output changes with them.</p>
+        <h2>The arm turns back before release.</h2>
+        <p class="lede">In the unpowered <a href="/research/orbital-recovery/">R1 comparison</a>, the arm reaches about 20.8° from the local vertical after 988 seconds and then reverses relative to it. The 100 km pickup is already below the 120 km clearance threshold, so this run isolates the dynamics in vacuum.</p>
+        <p class="body-copy">That result applies to this starting orbit, mass distribution and spin. The <a href="#loads">10 t study</a> changes all three and asks the rocket to reach parking orbit first.</p>
         <a class="cta light" href="https://github.com/RelyOnFire/skyhook-industries/blob/ef9966d6def418dcd357d3e86eac41701b0c9119/analysis/reference_architecture_v04.py">Inspect the model ↗</a>
       </div>
     </div>
@@ -132,6 +183,23 @@ const massCases = [
 </ProductionLayout>
 
 <style>
+  #v04, #design, #recovery {scroll-margin-top: 80px}
+  .archive-title {font:400 clamp(34px,4vw,56px)/1.08 var(--sans);letter-spacing:-.04em;margin:20px 0}
+  .comparison {margin:30px 0 24px}
+  .comparison table {border-collapse:collapse;width:100%;font-size:clamp(14px,1.3vw,18px);font-variant-numeric:tabular-nums}
+  .comparison caption {text-align:left;font:12px/1.5 var(--mono);letter-spacing:.04em;margin-bottom:12px;text-transform:uppercase}
+  .comparison :is(td,th) {padding:12px 4px;border-bottom:1px solid #88969d66;text-align:right}
+  .comparison th[scope="row"] {font-weight:400}
+  .comparison tr :first-child {text-align:left}
+  .comparison thead {background:#162630;color:white}
+  .comparison thead th:nth-child(2) {color:#86e1d0}
+  .comparison thead th:nth-child(3) {color:#ffb286}
+  .comparison tbody tr:nth-child(4) {background:#84979f21;font-weight:600}
+  .comparison tbody td {width:23%;white-space:nowrap}
+  .reproduce {margin-top:24px;padding:18px 0;border-block:1px solid #88969d66;font:17px/1.6 var(--sans)}
+  .reproduce summary {cursor:pointer;font-weight:550}
+  .reproduce p {margin:12px 0 0}
+  .reproduce a {color:inherit;text-underline-offset:3px}
   .body-copy code { white-space: normal; overflow-wrap: anywhere; }
   .mass-chart { padding: 18px 0 8px; color: #e1eaed; }
   .chart-title { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; font: 500 19px/1.3 var(--sans); }

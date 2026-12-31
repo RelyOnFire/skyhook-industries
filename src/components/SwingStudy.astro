@@ -1,0 +1,121 @@
+---
+import { readFileSync } from 'node:fs';
+
+interface Props { full?: boolean }
+const { full = false } = Astro.props;
+const Heading = full ? 'h1' : 'h2';
+const samples = readFileSync('public/research/earth-rotor/loads.csv','utf8')
+  .trim().split('\n').slice(1).map(row => row.split(',').map(Number));
+const arms = [
+  { title: '220 km', column: 2, end: 900, peak: 34, release: 375 },
+  // Stop before the first zero-tension link at 717.935 s.
+  { title: '300 km', column: 1, end: 717, peak: 67, release: 658 },
+];
+const initial = 67;
+const height = (r: number) => 1500 - Math.round(r * 1000);
+---
+<section class="swing" id="loads" aria-labelledby="study-title">
+  <div class="story">
+    <div class="kicker">Calculated Model &nbsp; / &nbsp; Earth orbit</div>
+    <Heading id="study-title">A 10 tonne lift from orbit.</Heading>
+    <p>A rocket puts the cargo into a circular orbit 300 km above Earth. Can a rotating tether lift it into a much higher orbit and come back for another load?</p>
+    <p>In our flexible-line simulation, the <strong>220 km arm</strong> peaked at <strong>92% of its working limit</strong> and released the cargo after 375 seconds. The 300 km arm exceeded its limit by 36%.</p>
+    <p class="caveat">The shorter arm also carries more fibre and spins faster. It has passed one simulated swing. Recovery over repeated lifts is still open.</p>
+    <div class="links">{full ? <><a href="#design">Compare arms ↓</a><a href="#recovery">Recovery ↓</a><a href="#v04">Earlier design ↓</a></>
+      : <a href="/reference-architecture/">Explore the Earth skyhook study →</a>}</div>
+  </div>
+  <figure data-swing>
+    <figcaption>Most heavily loaded section <span>Load / working limit</span></figcaption>
+    <div class="legend">
+      {arms.map(({title,column}) => <span>{title} <b data-reading>{samples[initial][column].toFixed(2)}×</b></span>)}
+      <output for="swing-time">{initial} s</output>
+    </div>
+    <div class="plot">
+      {[1.5,1,.5,0].map(r => <div class:list={['tick', {limit:r===1}]} style={`top:${height(r)/15}%`}><span>{r.toFixed(1)}</span>{r===1 && <b>Working limit</b>}</div>)}
+      <svg viewBox="0 0 900 1500" preserveAspectRatio="none" role="img" aria-label="220 km arm peaks at 0.92 times the working limit after 34 seconds. The 300 km arm peaks at 1.36 after 67 seconds and goes slack at 718 seconds.">
+        {arms.map(({column,end,release}) => <g>
+          <line x1={release} x2={release} y1="0" y2="1500" stroke-dasharray="4 5" opacity=".65" />
+          <polyline points={samples.slice(0,end+1).map(row => row[0]+','+height(row[column])).join(' ')} />
+        </g>)}
+      </svg>
+      <div class="cursor" style={`left:${initial/9}%`}></div>
+    </div>
+    <div class="time"><span>Catch</span><span>300 s</span><span>600 s</span><span>900 s</span></div>
+    <div class="scrub" hidden>
+      <input id="swing-time" type="range" min="0" max="900" value={initial} aria-label="Seconds after capture" />
+      {arms.map(({title,peak,release}) => <div class="jump"><span>{title}</span>
+        <button type="button" data-at={peak} aria-label={title+' peak'}>Peak · {peak} s</button>
+        <button type="button" data-at={release} aria-label={title+' release'}>Release · {release} s</button>
+      </div>)}
+    </div>
+    <p>Dashed lines mark release. The 300 km trace ends at first slack. Times rounded to the nearest second. <a href="/research/earth-rotor/loads.csv" download>Data (CSV)</a></p>
+  </figure>
+</section>
+<script>
+  for (const chart of document.querySelectorAll<HTMLElement>('[data-swing]')) {
+    const input = chart.querySelector('input')!;
+    const cursor = chart.querySelector<HTMLElement>('.cursor')!;
+    const traces = chart.querySelectorAll('polyline');
+    const readings = chart.querySelectorAll<HTMLElement>('[data-reading]');
+    const time = chart.querySelector('output')!;
+    function show() {
+      const t = input.valueAsNumber;
+      cursor.style.left = (100 * t / Number(input.max)) + '%';
+      time.value = t + ' s';
+      traces.forEach(({points},i) => {
+        readings[i].textContent = t >= points.numberOfItems ? 'Slack' : ((1500 - points.getItem(t).y)/1000).toFixed(2)+'×';
+      });
+      input.setAttribute('aria-valuetext', t+' seconds, 220 km '+readings[0].textContent+', 300 km '+readings[1].textContent);
+    }
+    input.addEventListener('input',show);
+    for (const button of chart.querySelectorAll('button')) {
+      button.addEventListener('click', () => { input.value = button.dataset.at!; show(); });
+    }
+    show();
+    chart.querySelector<HTMLElement>('.scrub')!.hidden = false;
+  }
+</script>
+<style>
+  .swing {
+    --short:#86e1d0; --long:#ffb286;
+    display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); align-items:center;
+    padding:clamp(48px,6vw,94px) max(4vw, calc((100vw - 1240px) / 2)); gap:clamp(32px,5vw,80px);
+    background:radial-gradient(ellipse at 82% 50%, #13252c, transparent 58%),#080e12;
+    color:#ecf3f5; border-block:1px solid #2c393f; scroll-margin-top:80px;
+  }
+  .swing .kicker {font:12px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--short)}
+  .swing .story :is(h1,h2) {margin:20px 0 24px;font:400 clamp(38px,4.7vw,74px)/1.01 var(--sans);letter-spacing:-.04em;text-wrap:balance;color:inherit}
+  .swing .story p {font:400 clamp(17px,1.35vw,20px)/1.5 var(--sans);color:#c1d0d6;margin:0 0 16px}
+  .swing .story strong {font-weight:550;color:#fff}
+  .swing .story .caveat {font-size:16px;color:#a6bbc4}
+  .swing a {color:var(--long);text-underline-offset:4px;text-decoration:underline}
+  .links {display:flex;flex-wrap:wrap;gap:12px 20px;margin-top:24px;font:500 17px/1.45 var(--sans)}
+  .swing figure {min-width:0;background:#0d171e;border:1px solid #35454e;border-radius:10px;padding:clamp(14px,2.1vw,30px);margin:0;font:13px/1.5 var(--mono)}
+  figcaption,.legend,.time,.jump {display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+  .swing figcaption {justify-content:space-between;font:500 19px/1.3 var(--sans);color:#eaf1f4}
+  figcaption span,.time,.tick {font:12px/1.4 var(--mono);color:#a7bac5}
+  .legend {margin:18px 0 26px}
+  .legend span:first-child,.jump:nth-of-type(1) {color:var(--short)}
+  .legend span:nth-child(2),.jump:nth-of-type(2) {color:var(--long)}
+  .legend b {font-weight:500;white-space:nowrap}
+  output {margin-left:auto;color:white}
+  .plot {position:relative;height:clamp(160px,14vw,228px);margin-left:32px;background:linear-gradient(to bottom,#bd5f4015 33.333%,transparent 33.333%)}
+  .tick {position:absolute;width:100%;border-top:1px solid #31404a}
+  .tick span {position:absolute;right:calc(100% + 9px);transform:translateY(-55%)}
+  .tick.limit {border-color:#b9c9d2;color:#d9e3e8}
+  .tick b {position:absolute;bottom:3px;right:0;font:inherit}
+  .plot svg {position:absolute;inset:0;width:100%;height:100%;fill:none}
+  .plot g:first-child {stroke:var(--short)}
+  .plot g:nth-child(2) {stroke:var(--long)}
+  .plot line,.plot polyline {vector-effect:non-scaling-stroke}
+  .plot polyline {stroke-width:2;stroke-linejoin:round}
+  .cursor {position:absolute;inset-block:0;width:1px;background:#ffffffa8}
+  .time {margin:8px 0 0 28px;justify-content:space-between}
+  .scrub input {display:block;width:calc(100% - 24px);height:32px;margin:0 -4px 8px 28px;cursor:pointer;accent-color:#dbe5e8}
+  .jump {display:grid;grid-template-columns:auto 1fr 1.25fr;align-items:center;margin-top:6px;gap:6px}
+  .jump button {color:inherit;cursor:pointer;border:1px solid #364751;background:#15222b;border-radius:5px;font:inherit;min-height:40px;padding:5px 2px}
+  .jump button:hover,.jump button:focus-visible {border-color:currentColor;background:#21323e}
+  .swing figure p {margin:16px 0 0;color:#a8bdc7;font:14px/1.45 var(--sans)}
+  @media(max-width:900px){.swing{grid-template-columns:minmax(0,1fr)}.swing .story :is(h1,h2){max-width:16ch}.swing figure{width:100%;box-sizing:border-box}}
+  @media(max-width:450px){.swing figure,.time,.tick {font-size:11px}.legend{gap:6px}.jump button{font:13px/1.25 var(--sans)}}
+</style>

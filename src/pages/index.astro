@@ -1,4 +1,5 @@
 ---
+import SwingStudy from '../components/SwingStudy.astro';
 import ProductionLayout from '../layouts/ProductionLayout.astro';
 import OrbitalView from '../components/OrbitalView.astro';
 import ExperienceGateway from '../components/ExperienceGateway.astro';
@@ -10,7 +11,7 @@ import IntroductionFilm from '../components/IntroductionFilm.astro';
     <div class="hero-editorial">
       <h1 id="hero-title">Can we build<br />a <span>skyhook?</span></h1>
       <div class="hero-intro">
-        <p>We want to build a tether that lifts payloads into higher orbits and, in time, a Dyson swarm of solar collectors. Help us work out which loads the tether can carry and how much power a collector can supply.</p>
+        <p>Our first goal is to lift 10 tonnes from low Earth orbit with a rotating tether, or rotovator. Explore the simulated handoff and our longer-term vision for a Dyson swarm of solar collectors.</p>
         <div class="hero-actions">
           <a class="launch-link" href="/lab/capture/">Test a tether capture <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M6 3h7v7" /></svg></a>
           <a class="launch-link launch-secondary" href="/research/dyson-swarm/">Size a solar collector <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M6 3h7v7" /></svg></a>
@@ -20,11 +21,12 @@ import IntroductionFilm from '../components/IntroductionFilm.astro';
     <OrbitalView />
     <div class="hero-caption"><span>01 — ROTATING ORBITAL TETHER</span><span>NASA / INOVE imagery · Engineering Proposal / illustrative</span></div>
   </section>
+  <SwingStudy />
   <section class="research-links" aria-labelledby="work-heading">
     <h2 id="work-heading">Engineering questions you can work on</h2>
     <p class="research-intro">Calculated Model · A result that rules out a design is worth sharing. Each study below names the assumption that could change the decision.</p>
     <a href="/lab/capture/"><span>01</span><div><h3>What can the grapple absorb?</h3><p>Change the payload’s arrival-speed error and the distance available to stop it. Compare the required load with the grapple’s force budget.</p></div><b aria-hidden="true">↗</b></a>
-    <a href="/reference-architecture/#mass-closure"><span>02</span><div><h3>Can the tether carry its own mass?</h3><p>Our 4,000 km reference design needs 5.86 MJ/kg of allowable specific strength to carry a 15 t payload within a 300 t dry mass budget. Reproduce the calculation or challenge a material assumption.</p></div><b aria-hidden="true">↗</b></a>
+    <a href="/reference-architecture/#recovery"><span>02</span><div><h3>Can the tether come back for a second load?</h3><p>A rigid arm completed three simulated cycles. Letting the line stretch exposed an overload on the first catch. See what the new 220 km design still has to do.</p></div><b aria-hidden="true">↗</b></a>
     <a href="/research/dyson-swarm/"><span>03</span><div><h3>Where should a solar collector operate?</h3><p>Move one collector closer to the Sun. Compare the area needed for a megawatt of electrical output with the heat it must shed.</p></div><b aria-hidden="true">↗</b></a>
     <a href="/roadmap/#open-questions"><span>04</span><div><h3>Which measurement would change a design?</h3><p>Pick an open question, see what evidence is missing and contribute a calculation, a test result or a correction.</p></div><b aria-hidden="true">↗</b></a>
   </section>
