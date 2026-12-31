@@ -6,16 +6,19 @@ import '../../styles/materials.css';
 <div class="materials">
 <header><a href="/research/">Research</a> / Model record
 <h1>Engineering Changelog &amp; Model Assumptions</h1>
-<p>29 December 2026 · Preview review</p></header>
+<p>31 December 2026 · Engineering record</p></header>
+<section><h2>Earth skyhook · 10 t staging study</h2>
+<p>Calculated Model · We moved the pickup to a 300 km circular parking orbit. The rocket supplies orbital speed. The tether aims for a high orbit still bound to Earth. The <a href="/reference-architecture/#loads">220 km arm</a> reached release in one flexible simulation at a peak of 0.92× the assumed working limit. The 300 km comparison reached 1.36×.</p>
+<p>The <a href="/reference-architecture/#recovery">three-cycle results</a> use rigid arms with ideal actuators. Recovery of the flexible 220 km design and independent rendezvous remain open. The interactive R1 and freight tools retain their earlier two-arm geometry. The freight ledger now uses the same recovered propellant per load as the flight count when recovery is required.</p></section>
 <section><h2>Orbital recovery R1 · freight economics revision 2</h2>
-<p>The <a href="/research/orbital-recovery/">Orbital Recovery Lab</a> propagates both arms with distributed gravity. At the reference pickup the free swing reverses before release, even with no cargo. The 100 km run is a vacuum diagnostic below the Flight Studio cutoff. This result is specific to the starting orbit, spin and unpowered swing.</p>
+<p>The <a href="/research/orbital-recovery/">Orbital Recovery Lab</a> propagates both arms with distributed gravity. At the earlier 4,000 km reference pickup the free swing reverses before release, even with no cargo. The 100 km run is a vacuum diagnostic below the Flight Studio cutoff. This result is specific to the starting orbit, spin and unpowered swing.</p>
 <p>The <a href="/research/transport-economics/?checked=1">recovery requirement</a> excludes a route unless the rotor returns for three successive pickups. The original prescribed-motion estimate remains available. No spacecraft hardware has been validated by these calculations.</p></section>
 <section><h2>Mars freight economics · revision 1</h2>
 <p>The <a href="/research/transport-economics/">Interplanetary Transport Economics Lab</a> compares four ways to land the same useful freight. Whole launches, storage losses, rotor mass, recharge intervals and capital recovery determine the bill. Prices are scenario inputs. The prescribed orbit and assumed Mars landing systems still require independent verification.</p></section>
 <section><h2>Materials screen · revision 1</h2>
 <p><a href="/research/materials/">Compare seven cases</a> using the v0.4 mass budget for free rotors, the P1 peak load for anchored Phobos and a matched taper limit for the stationary elevator. Each threshold depends on the chosen geometry. No continuous space-qualified line has been assumed.</p>
 <p>The new handoff uses Flight Studio’s existing custom material fields. It multiplies stress by manufacturing, splice, cycling and environment retention once. Studio then divides by the safety factor. Exports retain effective inputs. Keep the original material link for provenance.</p>
-<p><a href="/reference-architecture/">Earth reference v0.4</a> uses an ideal taper and a 100 km low point. <a href="/lab/method/">Flight Studio</a> uses a rigid distributed body and discrete load samples. A short relay can clear its stress check while the full reference fails its mass budget. <a href="/lab/capture/">Capture loads</a> are a separate work and stroke estimate.</p>
+<p><a href="/reference-architecture/#v04">Earlier Earth reference v0.4</a> uses an ideal taper and a 100 km low point. <a href="/lab/method/">Flight Studio</a> uses a rigid distributed body and discrete load samples. A short relay can clear its stress check while the full reference fails its mass budget. <a href="/lab/capture/">Capture loads</a> are a separate work and stroke estimate.</p>
 <p><a href="/research/dyson-swarm/">Collector study</a> retains a steady radiative balance. Active cooling, droplet collection and thermal gradients are research questions. <a href="/roadmap/#pathfinder">Pathfinder 2</a> is a proposed experiment. No mission has been scheduled here.</p>
 <p>Expeditions now shares visibility controls with the Lab. Its <a href="/lab/campaign/method/">campaign economy and camera playback</a> illustrate operations. They supply no evidence of orbital feasibility.</p></section>
 <section><h2>How to read a claim</h2>

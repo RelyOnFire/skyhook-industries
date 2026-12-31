@@ -164,7 +164,8 @@ export function prepare(a:Scenario) {
       (!capacity?'No full cycle fits in the operating period.':
         id==='network' && !receiverSlots?'No arrival slot fits at Phobos.':'');
     const modulePrice=assists?a.tankCost:id==='direct'?a.directCost:a.networkCost;
-    const loadsPerShip=a.topUp/((1-a.loss/100)*(assists && !error ? (test?.fuel ?? f.propellant) : a.tankerLoad));
+    const storedPerLoad=(1-a.loss/100)*(assists && !error ? (test?.fuel ?? f.propellant) : a.tankerLoad);
+    const loadsPerShip=a.topUp/storedPerLoad;
     function quote(demand:number) {
       if (error) return null;
       const tonnes=demand*years;
@@ -182,7 +183,7 @@ export function prepare(a:Scenario) {
       const hardware=pickups*modulePrice;
       const electricity=pickups*mwh*a.energy/1000;
       const total=infrastructure+transport+hardware+electricity;
-      return {id, tonnes,loads,ships,tankers,pickups,launches,earthUnits,receivers,build,
+      return {id, tonnes,loads,ships,tankers,pickups,launches,earthUnits,receivers,build,propellantAfterLoss:fuelRuns*storedPerLoad,
         infrastructure,transport,hardware,electricity,total,kg:total*1000/tonnes};
     }
     return {id,error,days,net,work,mwh,recharge,spacing,capacity,quote,test};

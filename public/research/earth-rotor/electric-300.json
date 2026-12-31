@@ -1,0 +1,161 @@
+{
+  "name": "electric-300",
+  "hub_kg_without_propellant": 226584.5455595604,
+  "propellant_loaded_kg": 14820.878853654525,
+  "cargo_kg": 10000.0,
+  "cargo_station_m": 300000.0,
+  "counter_tip_station_m": -0.0,
+  "allowable_J_per_kg": 1466500.0,
+  "release_energy_J_per_kg": -1018732.3921271957,
+  "cargo_speed_at_catch_m_s": 7735.62717358491,
+  "nodes": [
+    {
+      "station_m": 7518.920876411211,
+      "mass_kg": 4278.294841167681,
+      "drag_area_times_Cd_m2": 1918.9187412718063,
+      "fibre_kg_per_m": 0.23768304673153787
+    },
+    {
+      "station_m": 22510.804784346452,
+      "mass_kg": 4329.581713294227,
+      "drag_area_times_Cd_m2": 1930.3861781023509,
+      "fibre_kg_per_m": 0.2405323174052348
+    },
+    {
+      "station_m": 37502.684938178376,
+      "mass_kg": 4353.058869598296,
+      "drag_area_times_Cd_m2": 1935.6128616646606,
+      "fibre_kg_per_m": 0.24183660386657202
+    },
+    {
+      "station_m": 52494.561341074084,
+      "mass_kg": 4348.257100105624,
+      "drag_area_times_Cd_m2": 1934.5449997785718,
+      "fibre_kg_per_m": 0.24156983889475697
+    },
+    {
+      "station_m": 67486.43399594785,
+      "mass_kg": 4315.2569110437125,
+      "drag_area_times_Cd_m2": 1927.1901059852617,
+      "fibre_kg_per_m": 0.23973649505798397
+    },
+    {
+      "station_m": 82478.30290545737,
+      "mass_kg": 4254.686337068496,
+      "drag_area_times_Cd_m2": 1913.6169244016503,
+      "fibre_kg_per_m": 0.23637146317047203
+    },
+    {
+      "station_m": 97470.16807199994,
+      "mass_kg": 4167.701069504434,
+      "drag_area_times_Cd_m2": 1893.9543617876916,
+      "fibre_kg_per_m": 0.2315389483058019
+    },
+    {
+      "station_m": 112462.02949770847,
+      "mass_kg": 4055.9477787032292,
+      "drag_area_times_Cd_m2": 1868.389449985567,
+      "fibre_kg_per_m": 0.22533043215017945
+    },
+    {
+      "station_m": 127453.88718444764,
+      "mass_kg": 3921.5122568862726,
+      "drag_area_times_Cd_m2": 1837.164383755757,
+      "fibre_kg_per_m": 0.21786179204923742
+    },
+    {
+      "station_m": 142445.74113381,
+      "mass_kg": 3766.854663560553,
+      "drag_area_times_Cd_m2": 1800.5726996236333,
+      "fibre_kg_per_m": 0.20926970353114185
+    },
+    {
+      "station_m": 157437.59134711183,
+      "mass_kg": 3594.7346824392525,
+      "drag_area_times_Cd_m2": 1758.954680072133,
+      "fibre_kg_per_m": 0.19970748235773622
+    },
+    {
+      "station_m": 172429.43782538912,
+      "mass_kg": 3408.1297692879652,
+      "drag_area_times_Cd_m2": 1712.6920837467203,
+      "fibre_kg_per_m": 0.1893405427382203
+    },
+    {
+      "station_m": 187421.28056939328,
+      "mass_kg": 3210.1498674034437,
+      "drag_area_times_Cd_m2": 1662.2023158365084,
+      "fibre_kg_per_m": 0.17834165930019136
+    },
+    {
+      "station_m": 202413.1195795875,
+      "mass_kg": 3003.9519861635613,
+      "drag_area_times_Cd_m2": 1607.9321631157081,
+      "fibre_kg_per_m": 0.16688622145353124
+    },
+    {
+      "station_m": 217404.95485614153,
+      "mass_kg": 2792.6578844023543,
+      "drag_area_times_Cd_m2": 1550.351225036176,
+      "fibre_kg_per_m": 0.15514766024457524
+    },
+    {
+      "station_m": 232396.78639892823,
+      "mass_kg": 2579.277791003927,
+      "drag_area_times_Cd_m2": 1489.945175632604,
+      "fibre_kg_per_m": 0.14329321061132927
+    },
+    {
+      "station_m": 247388.61420751922,
+      "mass_kg": 2366.6426557729746,
+      "drag_area_times_Cd_m2": 1427.2089908309388,
+      "fibre_kg_per_m": 0.1314801475429431
+    },
+    {
+      "station_m": 262380.4382811796,
+      "mass_kg": 2157.3468867442703,
+      "drag_area_times_Cd_m2": 1362.6402721450513,
+      "fibre_kg_per_m": 0.11985260481912612
+    },
+    {
+      "station_m": 277372.25861886464,
+      "mass_kg": 1953.7029321521727,
+      "drag_area_times_Cd_m2": 1296.7327909203866,
+      "fibre_kg_per_m": 0.10853905178623181
+    },
+    {
+      "station_m": 292364.07521921466,
+      "mass_kg": 1757.7084441371449,
+      "drag_area_times_Cd_m2": 1229.9703675451995,
+      "fibre_kg_per_m": 0.09765046911873027
+    },
+    {
+      "station_m": 300000.0,
+      "mass_kg": 4800.0,
+      "drag_area_times_Cd_m2": 13.200000000000001,
+      "fibre_kg_per_m": 0.0
+    }
+  ],
+  "start": {
+    "centre_of_mass_x": 6938349.037307248,
+    "centre_of_mass_z": 0.0,
+    "vx": 0.0,
+    "vz": 9231.582865105102,
+    "arm_angle": 3.141592653589793,
+    "spin": 0.0055955155350007075
+  },
+  "elastic_inputs": {
+    "initial_link_lengths": "stretched",
+    "nominal_damping_seconds": 0.01,
+    "modulus_Pa": 226800000000.0,
+    "fibre_density": 1790,
+    "refinements": [
+      8,
+      16
+    ],
+    "steps_s": [
+      0.005,
+      0.0025
+    ]
+  }
+}

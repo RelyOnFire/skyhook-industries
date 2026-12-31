@@ -11,6 +11,7 @@ import '../../styles/transport.css';
         <div class="tr-kicker"><a href="/research/">Research</a> / Calculated model · 01</div>
         <h1>Interplanetary Transport Economics Lab</h1>
         <p>How much freight would make a skyhook cheaper than orbital refuelling? Compare four ways to land the same cargo on Mars.</p>
+        <p>These prices use the earlier 4,000 km rotor for tether routes. The <a href="/reference-architecture/">10 t parking-orbit study</a> needs a different launch, recovery and departure budget. Its cost is still open.</p>
       </div>
       <svg viewBox="0 0 430 185" aria-hidden="true">
         <g fill="none" stroke="#34444c">
@@ -45,7 +46,7 @@ import '../../styles/transport.css';
       </details>
       <details class="tr-panel">
         <summary>How do strength and release speed enter the bill?</summary>
-        <p>Two equal 2,000 km arms rotate about a circular hub. The <a href="/reference-architecture/">v0.4 taper integral</a> sizes both for the gross pickup, plus 5 t per tip and a 30 t hub. Enter allowable specific strength after derating. The Zylon preset uses 75% retention and a safety factor of two from the <a href="/research/materials/">Materials Observatory</a>. A mass over the ceiling excludes the rotor. Power equipment costs extra and has no separate mass in this first screen.</p>
+        <p>Two equal 2,000 km arms rotate about a circular hub. The <a href="/reference-architecture/#v04">v0.4 taper integral</a> sizes both for the gross pickup, plus 5 t per tip and a 30 t hub. Enter allowable specific strength after derating. The Zylon preset uses 75% retention and a safety factor of two from the <a href="/research/materials/">Materials Observatory</a>. A mass over the ceiling excludes the rotor. Power equipment costs extra and has no separate mass in this first screen.</p>
         <p>At the low point, specific orbital energy is <code>ε₀ = v²/2 − μ/r</code>. The reference uses 100 km and 4.1 km/s inertial. Raising pickup to 150 km moves the hub too. Atmospheric drag, heating, ascent and recovery require a separate flight model. They can change the price per launch and the viable payload.</p>
         <p>For the depot, find a release on the upward swing into a bound orbit with 400 km perigee. At that perigee the module brakes to circular speed. Subtract the burned mass fraction <code>1 − exp(−Δv / (g₀ Isp))</code> from the propellant fraction before applying boil-off. Docking, timing, guidance reserves and tank disposal remain open.</p>
         <p>Direct release requires an upper-tip energy of at least <code>v∞²/2</code>. For an ideal circular, coplanar Hohmann transfer, the excess speeds are {departure.toFixed(3)} km/s leaving Earth and {arrival.toFixed(3)} km/s arriving at Mars. These follow from vis-viva using <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">JPL semimajor axes</a> and <a href="https://ssd.jpl.nasa.gov/astro_par.html">solar GM and AU</a>. The Phobos estimate solves <code>ωr = √(v∞² + 2μ/r)</code> in Mars coordinates, then subtracts the orbital radius and moon radius.</p>

@@ -4,13 +4,13 @@ import RecoveryLab from '../../missions/RecoveryLab';
 import '../../styles/transport.css';
 import '../../styles/recovery.css';
 ---
-<ProductionLayout title="Orbital Recovery Lab — Skyhook Industries" description="Test whether a rotating 4,000 km Earth tether can release cargo, restore orbit and spin and return for three consecutive pickups.">
+<ProductionLayout title="Orbital Recovery Lab — Skyhook Industries" description="Test whether the earlier 4,000 km Earth tether can release cargo, restore orbit and spin and return for three consecutive pickups.">
   <article class="transport recovery">
     <header>
       <div>
         <div class="tr-kicker"><a href="/research/">Research</a> / Calculated model · R1</div>
         <h1>Orbital Recovery Lab</h1>
-        <p>Can a skyhook make the next pickup? Follow the loaded swing, release and reboost of a 4,000 km Earth tether.</p>
+        <p>This lab tests the earlier 4,000 km rotor. Its default unpowered swing turns back before release. See the <a href="/reference-architecture/#recovery">10 t study</a> for the shorter arms and their separate recovery results.</p>
       </div>
       <svg viewBox="0 0 400 160" aria-hidden="true">
         <defs><clipPath id="arc"><rect width="400" height="160" rx="8"/></clipPath></defs>
@@ -37,7 +37,7 @@ import '../../styles/recovery.css';
       <p>All three flights must reach the requested release, stay at or above 120 km and regain the design orbit and spin at a tip pass. This screens one control strategy. Passing it does not demonstrate a working tether.</p>
       <details class="tr-panel" open>
         <summary>1 · Can the loaded arm swing far enough?</summary>
-        <p>Start with the <a href="/reference-architecture/">reference design</a> on an initially circular hub orbit. The groundward tip matches the payload velocity exactly. Its inertial speed is the hub speed minus the spin contribution. Attachment changes the centre of mass and inertia. No impulse is added. A swing angle of 0° points down and 180° points away from Earth.</p>
+        <p>Start with the <a href="/reference-architecture/#v04">v0.4 design</a> on an initially circular hub orbit. The groundward tip matches the payload velocity exactly. Its inertial speed is the hub speed minus the spin contribution. Attachment changes the centre of mass and inertia. No impulse is added. A swing angle of 0° points down and 180° points away from Earth.</p>
         <p>Each arm has 24 mass samples weighted by the <a href="/research/materials/">v0.4 taper</a> and normalized to its 512-cell mass estimate. Each tip has 5 t of hardware and the hub has 30 t. At every step, add the force <code>−μ mᵢ rᵢ / |rᵢ|³</code> on each mass and its torque about the moving centroid. The differences in gravity can turn the arm back toward Earth even as it continues spinning in inertial space.</p>
         <p>The loaded swing is unpowered. Stop at the first reversal relative to local vertical, a missed outward swing, or surface contact. A separate empty run uses the identical structure without cargo. Below the <a href="/lab/method/">Flight Studio</a> cutoff the trajectory is a vacuum diagnostic only. The 100 km case starts below that line.</p>
       </details>

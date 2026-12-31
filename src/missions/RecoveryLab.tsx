@@ -3,7 +3,7 @@ import {initial,poweredTrial,departure,fields,query,readScenario,valid,type Key,
 import {campaign,recover,momentumBudget,verdict,type Recovery,type Target,type Trace} from '../simulation/recovery.js';
 
 const scenarios:Record<string,Scenario>={
-  'Earth reference':initial,
+  'Earth v0.4':initial,
   '150 km pickup':{...initial,altitude:150},
   'Coast after release':{...poweredTrial,power:0},
   'Powered trial':poweredTrial
@@ -128,7 +128,7 @@ export default function RecoveryLab(){
   const [a,set]=useState(initial);
   const [target,route]=useState<Target>('direct');
   const [cycle,pick]=useState(0);
-  const [name,preset]=useState('Earth reference');
+  const [name,preset]=useState('Earth v0.4');
   const [note,say]=useState('');
   const [dirty,flag]=useState(false);
   const [revision,reset]=useState(0);
@@ -139,7 +139,7 @@ export default function RecoveryLab(){
     if(!location.search)return;
     const value=readScenario(location.search);
     if(value)load(value,'');
-    else say('Invalid scenario. Showing the Earth reference.');
+    else say('Invalid scenario. Showing the Earth v0.4.');
     if(new URLSearchParams(location.search).get('target')==='depot')route('depot');
   },[]);
   const result=useMemo(()=>campaign(a,target,departure),[a,target]);

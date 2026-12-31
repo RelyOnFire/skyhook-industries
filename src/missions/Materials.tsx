@@ -46,7 +46,7 @@ export default function Materials(){
    <p>Tip Δv is the spin speed relative to the hub. An ideal half turn reverses that velocity. The Moon case needs a mass driver to deliver moving cargo to 150 km altitude. It cannot pick up stationary surface cargo.</p>
    <p>Each free rotor shows hub area divided by tip area at its own 300 t threshold. Anchored Phobos uses a uniform line. The GEO elevator shares the Earth reference taper cap.</p>
   </section>
-  <div className="closure" aria-live="polite"><small>EARTH REFERENCE　 /　 15 t PAYLOAD</small>
+  <div className="closure" aria-live="polite"><small>EARTH v0.4 · EARLIER 15 t CASE</small>
   {pick.url?<><h3>{size.mass<=300?'Within':'Exceeds'} the 300 t dry mass budget</h3>
   <p>{display(size.mass)} t dry · {display(size.taper)}× hub-to-tip area · {size.maxPayload<0?'Even empty tip modules exceed the budget':display(size.maxPayload)+' t maximum payload at this strength'}.</p></>:<p>No calculation until both stress and density are supplied.</p>}</div>
   <h2>What survives the journey from fibre to line?</h2>
@@ -55,7 +55,7 @@ export default function Materials(){
   <div className="factors">{(Object.keys(values) as (keyof Settings)[]).map(k=><label key={k}>{factors[k]}{k==='factor'?'':' (%)'}<input disabled={upper} type="number" step="any" min={k==='factor'?1.2:1} max={k==='factor'?5:100} value={Number.isNaN(values[k])?'':values[k]} onChange={e=>set({...values,[k]:e.target.valueAsNumber})}/></label>)}</div>
   {!valid&&!upper&&<p role="alert">Use 1–100% retention and a safety factor of 1.2–5.</p>}
   <label>Load into<select value={moon?'moon':'earth'} onChange={e=>setMoon(e.target.value==='moon')}><option value="earth">Earth relay · 600 km</option><option value="moon">Lunar relay · 200 km</option></select></label>
-  <p>Studio simulates the selected relay with its own payload, fixed section and dynamics. The 4,000 km reference above is a separate ideal taper calculation. A missing value requires your own hypothetical input. No missing data is filled from a different fibre.</p>
+  <p>Studio simulates the selected relay with its own payload, fixed section and dynamics. The earlier 4,000 km case uses an ideal taper. The <a href="/reference-architecture/">220 km simulation</a> has its own mass distribution. A missing value requires your own hypothetical input. No missing data is filled from a different fibre.</p>
   <h2>Specimen scale and test method</h2>
   <p>Compare like tests. The fibre figures exclude braiding and jacket mass. The monolayer estimate uses graphite density and excludes its support. Only complete tensile pairs appear in the raw column.</p>
   <div className="sheet" tabIndex={0} role="region" aria-label="Specimen evidence">

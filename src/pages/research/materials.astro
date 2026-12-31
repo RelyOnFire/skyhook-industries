@@ -9,6 +9,7 @@ import '../../styles/materials.css';
   <header><a href="/research/">Research</a> / Materials
   <h1>Tether Materials Observatory</h1>
   <p>How much load can a line carry for its own mass? Divide tensile stress by density. One GPa at 1,000 kg/m³ gives one MJ/kg, also called one MYuri.</p>
+  <p>The <a href="/reference-architecture/#design">220 km Earth study</a> assumes derated T1100G and tracks tension over time. The table below compares ideal sizing thresholds, including the earlier 4,000 km design.</p>
   <a href="#evidence">Evidence ladder and sources ↓</a></header>
   <Materials client:load/>
   <section id="evidence"><h2>What counts as evidence?</h2>
@@ -25,7 +26,7 @@ import '../../styles/materials.css';
   <p><a href="https://doi.org/10.1021/nl5041012">Diamond nanothread simulations</a> quantify sensitivity to defects. A tubular crystal has different geometry and needs its own test. <a href="https://www.isec.org/space-elevator-newsletter-2026-may">Nixon on irradiation</a>.</p><h3>Reproduce the comparison</h3>
   <p>Each free rotor carries a 15 t design payload plus a 5 t terminal on either arm. Both arms are sized for the loaded lower side. The hub allowance is 30 t. Solve for the strength that puts both lines plus hardware at 300 t dry. These shared assumptions isolate geometry. They do not model local mission demand.</p>
   <p>At distance x down an arm of length L, use Φ(x) = μx²/[r²(r−x)] + (ωx)²/2, with hub radius r and spin ω. Area relative to the tip is exp[(Φ(L)−Φ(x))/S]. Integrate 512 midpoint sections. For the stationary elevator use the larger effective potential difference from GEO to either end, divided by log of the reference taper. Counterweight sizing, vibration and heat remain open.</p>
-  <p><a href="/reference-architecture/#mass-closure">Reference calculation</a> · <a href="/lab/phobos/">Anchored Phobos model</a> · <a href="/roadmap/line-damage/">Damage testing</a> · <a href="/research/changelog/">Model assumptions</a></p>
+  <p><a href="/reference-architecture/#mass-closure">Earlier v0.4 calculation</a> · <a href="/lab/phobos/">Anchored Phobos model</a> · <a href="/roadmap/line-damage/">Damage testing</a> · <a href="/research/changelog/">Model assumptions</a></p>
   </section>
  </div>
 </ProductionLayout>
